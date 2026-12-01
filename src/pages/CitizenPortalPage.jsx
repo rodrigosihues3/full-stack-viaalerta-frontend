@@ -3,6 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowUpRight,
   Bell,
   Camera,
   CheckCircle2,
@@ -60,12 +61,21 @@ const iconByCategoryId = {
   "CAT-04": Droplets,
   "CAT-05": HelpCircle,
 };
-const categoryIconStyles = {
-  "CAT-01": "border-amber-200 bg-amber-50 text-amber-600",
-  "CAT-02": "border-orange-200 bg-orange-50 text-orange-600",
-  "CAT-03": "border-red-200 bg-red-50 text-red-600",
-  "CAT-04": "border-blue-200 bg-blue-50 text-blue-600",
-  "CAT-05": "border-slate-300 bg-slate-100 text-slate-600",
+const categoryIconStyle = "border-[#D8E0E8] bg-[#F8FAFC] text-[#081D30]";
+
+const getHistoryDotClass = (estado) => {
+  switch (String(estado || "").toUpperCase()) {
+    case "EVALUACION":
+      return "bg-amber-600";
+    case "REPARACION":
+      return "bg-[#1E5678]";
+    case "RESUELTO":
+      return "bg-emerald-600";
+    case "DESESTIMADO":
+      return "bg-[#B91C1C]";
+    default:
+      return "bg-[#475569]";
+  }
 };
 
 const ALLOWED_PHOTO_MIME_TYPES = new Set([
@@ -95,42 +105,42 @@ const getCitizenNotificationVisuals = (notif) => {
       return {
         Icon: CheckCircle2,
         label: "Resuelto",
-        badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300",
-        iconBgClass: "bg-emerald-600 text-white",
+        badgeClass: "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]",
+        iconBgClass: "bg-[#065F46] text-white",
         unreadCardClass:
-          "border-emerald-300 bg-emerald-50/70 shadow-2xs hover:bg-emerald-50",
+          "border-[#A7F3D0] bg-[#ECFDF5]/60 hover:bg-[#ECFDF5]",
         dotClass: "bg-emerald-600 ring-emerald-200",
       };
     case "ACTUALIZACION_ESTADO":
       return {
         Icon: RefreshCw,
         label: "Seguimiento",
-        badgeClass: "bg-blue-100 text-blue-800 border-blue-300",
-        iconBgClass: "bg-blue-600 text-white",
+        badgeClass: "bg-[#F0F9FF] text-[#075985] border-[#BAE6FD]",
+        iconBgClass: "bg-[#1E5678] text-white",
         unreadCardClass:
-          "border-blue-200 bg-blue-50/60 shadow-2xs hover:bg-blue-50",
-        dotClass: "bg-blue-600 ring-blue-200",
+          "border-[#BAE6FD] bg-[#F0F9FF]/70 hover:bg-[#F0F9FF]",
+        dotClass: "bg-[#1E5678] ring-[#BAE6FD]",
       };
     case "DESESTIMACION":
     case "DESESTIMADO":
       return {
         Icon: XCircle,
         label: "Desestimado",
-        badgeClass: "bg-rose-100 text-rose-800 border-rose-300",
-        iconBgClass: "bg-rose-600 text-white",
+        badgeClass: "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]",
+        iconBgClass: "bg-[#B91C1C] text-white",
         unreadCardClass:
-          "border-rose-300 bg-rose-50/70 shadow-2xs hover:bg-rose-50",
-        dotClass: "bg-rose-600 ring-rose-200",
+          "border-[#FECACA] bg-[#FEF2F2]/70 hover:bg-[#FEF2F2]",
+        dotClass: "bg-[#B91C1C] ring-[#FECACA]",
       };
     case "SOLICITUD_EVIDENCIA":
       return {
         Icon: Camera,
         label: "Evidencia",
-        badgeClass: "bg-amber-100 text-amber-800 border-amber-300",
-        iconBgClass: "bg-amber-500 text-white",
+        badgeClass: "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]",
+        iconBgClass: "bg-amber-600 text-white",
         unreadCardClass:
-          "border-amber-300 bg-amber-50/70 shadow-2xs hover:bg-amber-50",
-        dotClass: "bg-amber-600 ring-amber-200",
+          "border-[#FDE68A] bg-[#FFFBEB]/80 hover:bg-[#FFFBEB]",
+        dotClass: "bg-amber-600 ring-[#FDE68A]",
       };
     case "ADVERTENCIA":
     case "ALERTA":
@@ -139,11 +149,11 @@ const getCitizenNotificationVisuals = (notif) => {
       return {
         Icon: AlertTriangle,
         label: "Advertencia",
-        badgeClass: "bg-amber-100 text-amber-800 border-amber-300",
-        iconBgClass: "bg-amber-500 text-white",
+        badgeClass: "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]",
+        iconBgClass: "bg-amber-600 text-white",
         unreadCardClass:
-          "border-amber-300 bg-amber-50/70 shadow-2xs hover:bg-amber-50",
-        dotClass: "bg-amber-600 ring-amber-200",
+          "border-[#FDE68A] bg-[#FFFBEB]/80 hover:bg-[#FFFBEB]",
+        dotClass: "bg-amber-600 ring-[#FDE68A]",
       };
     default: {
       const isTitleWarning =
@@ -152,21 +162,21 @@ const getCitizenNotificationVisuals = (notif) => {
         return {
           Icon: AlertTriangle,
           label: "Advertencia",
-          badgeClass: "bg-amber-100 text-amber-800 border-amber-300",
-          iconBgClass: "bg-amber-500 text-white",
+          badgeClass: "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]",
+          iconBgClass: "bg-amber-600 text-white",
           unreadCardClass:
-            "border-amber-300 bg-amber-50/70 shadow-2xs hover:bg-amber-50",
-          dotClass: "bg-amber-600 ring-amber-200",
+            "border-[#FDE68A] bg-[#FFFBEB]/80 hover:bg-[#FFFBEB]",
+          dotClass: "bg-amber-600 ring-[#FDE68A]",
         };
       }
       return {
         Icon: Bell,
         label: "Aviso",
-        badgeClass: "bg-slate-100 text-slate-700 border-slate-300",
+        badgeClass: "bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]",
         iconBgClass: "bg-[#081D30] text-white",
         unreadCardClass:
-          "border-blue-200 bg-blue-50/60 shadow-2xs hover:bg-blue-50",
-        dotClass: "bg-blue-600 ring-blue-200",
+          "border-[#BAE6FD] bg-[#F0F9FF]/60 hover:bg-[#F0F9FF]",
+        dotClass: "bg-[#1E5678] ring-[#BAE6FD]",
       };
     }
   }
@@ -223,10 +233,10 @@ const BackButton = ({ onClick }) => (
   <button
     type="button"
     onClick={onClick}
-    className="rounded-full p-1.5 text-slate-600 transition hover:bg-slate-200 cursor-pointer"
+    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#475569] transition-colors duration-150 hover:bg-[#D8E0E8]/60 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
     aria-label="Volver"
   >
-    <ArrowLeft size={18} />
+    <ArrowLeft size={18} aria-hidden="true" />
   </button>
 );
 
@@ -1285,38 +1295,35 @@ export const CitizenPortalPage = () => {
   };
 
   return (
-    <div className="flex min-h-screen justify-center bg-slate-900 px-0 sm:px-4 sm:py-6">
-      <div className="relative flex min-h-screen w-full max-w-md flex-col bg-slate-50 shadow-2xl sm:min-h-[820px] sm:rounded-2xl sm:overflow-hidden">
+    <div className="flex min-h-screen justify-center bg-[#081D30] px-0 sm:px-4 sm:py-6">
+      <div className="relative flex min-h-screen w-full max-w-md flex-col bg-[#EEF2F6] shadow-[var(--shadow-modal)] sm:min-h-[820px] sm:overflow-hidden sm:rounded-2xl">
         {/* ================================================================= */}
         {/* BARRA SUPERIOR CIUDADANA (MOBILE-FIRST)                           */}
         {/* ================================================================= */}
-        <header className="sticky top-0 z-30 flex items-center justify-between bg-[#081D30] px-4 py-3.5 text-white shadow-md">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#D8E0E8] bg-white px-4 py-3 text-[#0F172A]">
           <button
             type="button"
             onClick={() => setCurrentScreen("home")}
-            className="flex items-center gap-2.5 text-left cursor-pointer"
+            className="rounded-md px-1 py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
           >
-            <div className="rounded-lg bg-blue-600 p-2 shadow-xs">
-              <ShieldAlert size={19} />
-            </div>
-            <div>
-              <h1 className="text-sm sm:text-base font-bold tracking-tight">
-                VíaAlerta
-              </h1>
-              <p className="text-[10px] text-slate-300">Portal Ciudadano</p>
-            </div>
+            <h1
+              className="text-base font-bold tracking-tight text-[#081D30]"
+              translate="no"
+            >
+              VíaAlerta
+            </h1>
           </button>
 
           {/* Controles Superiores: Campana de Notificaciones + Avatar de Iniciales */}
-          <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-2">
             {/* Botón de Notificaciones con Contador en Tiempo Real */}
             <button
               type="button"
               onClick={() => setCurrentScreen("notifications")}
-              className={`relative flex h-10 w-10 items-center justify-center rounded-full border transition cursor-pointer ${
+              className={`relative flex h-9 w-9 items-center justify-center rounded-lg border transition-[background-color,border-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer ${
                 currentScreen === "notifications"
-                  ? "border-blue-400 bg-blue-600 text-white ring-2 ring-blue-400/40"
-                  : "border-slate-700 bg-slate-800/90 text-slate-200 hover:bg-slate-700 hover:text-white"
+                  ? "border-[#1E5678] bg-[#F0F9FF] text-[#1E5678]"
+                  : "border-[#D8E0E8] bg-white text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
               }`}
               aria-label={
                 unreadCount > 0
@@ -1325,22 +1332,22 @@ export const CitizenPortalPage = () => {
               }
               title="Centro de Notificaciones"
             >
-              <Bell size={18} />
+              <Bell size={17} aria-hidden="true" />
               {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#081D30] bg-red-600 px-1 text-[10px] font-extrabold text-white shadow-xs">
+                <span className="absolute -right-1 -top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-white bg-[#B91C1C] px-1 text-[10px] font-bold text-white tabular-nums">
                   {unreadCount > 99 ? "99+" : unreadCount}
                 </span>
               )}
             </button>
 
-            {/* Círculo con Iniciales del Ciudadano (Acceso al Detalle del Perfil con Indicador 2FA) */}
+            {/* Círculo con Iniciales del Ciudadano */}
             <button
               type="button"
               onClick={() => setCurrentScreen("profile")}
-              className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-extrabold tracking-wider text-white shadow-sm transition hover:scale-105 cursor-pointer bg-linear-to-br from-blue-600 to-indigo-700 ${
-                user?.dos_pasos_activo
-                  ? "border-2 border-emerald-400 ring-2 ring-emerald-400/30"
-                  : "border-2 border-slate-500"
+              className={`flex h-9 w-9 items-center justify-center rounded-full bg-[#081D30] text-xs font-semibold tracking-wide text-white transition-[background-color,transform] duration-150 hover:bg-[#102A43] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] focus-visible:ring-offset-2 cursor-pointer ${
+                currentScreen === "profile"
+                  ? "ring-2 ring-[#1E5678] ring-offset-2"
+                  : ""
               }`}
               aria-label={`Abrir perfil de ${user?.name || "Ciudadano"}`}
               title="Mi Perfil"
@@ -1351,33 +1358,37 @@ export const CitizenPortalPage = () => {
         </header>
 
         {/* ================================================================= */}
-        {/* AVISO FLOTANTE EN TIEMPO REAL CUANDO LLEGA UNA NOTIFICACIÓN        */}
+        {/* AVISO FLOTANTE EN TIEMPO REAL CUANDO LLEGA UNA NOTIFICACIÓN       */}
         {/* ================================================================= */}
         {realtimeToast && (
-          <div className="fixed right-4 top-18 z-40 w-full max-w-sm animate-in fade-in slide-in-from-top-3 duration-200">
-            <div className="flex items-start gap-3 rounded-xl border border-blue-200 bg-white p-3.5 shadow-2xl ring-1 ring-slate-900/5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
-                <Bell size={17} />
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed right-4 top-16 z-40 w-[calc(100%-2rem)] max-w-sm animate-popover"
+          >
+            <div className="flex items-start gap-3 rounded-xl border border-[#D8E0E8] bg-white p-3.5 shadow-[var(--shadow-popover)]">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#081D30] text-white">
+                <Bell size={16} aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-extrabold text-slate-900">
+                <p className="text-xs font-semibold text-[#0F172A]">
                   {realtimeToast.title}
                 </p>
-                <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-600 leading-snug">
+                <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-[#475569]">
                   {realtimeToast.message}
                 </p>
                 <div className="mt-2 flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => handleSelectNotification(realtimeToast)}
-                    className="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
+                    className="rounded text-[11px] font-semibold text-[#1E5678] hover:text-[#16425E] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
                   >
                     Ver reporte ahora
                   </button>
                   <button
                     type="button"
                     onClick={() => setRealtimeToast(null)}
-                    className="text-[11px] font-medium text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="rounded text-[11px] font-medium text-[#64748B] hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
                   >
                     Cerrar
                   </button>
@@ -1386,10 +1397,10 @@ export const CitizenPortalPage = () => {
               <button
                 type="button"
                 onClick={() => setRealtimeToast(null)}
-                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
+                className="rounded-md p-1 text-[#64748B] transition-colors duration-150 hover:bg-[#F8FAFC] hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
                 aria-label="Cerrar aviso"
               >
-                <X size={14} />
+                <X size={14} aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -1399,129 +1410,173 @@ export const CitizenPortalPage = () => {
         {/* PANTALLA PRINCIPAL: DASHBOARD CIUDADANO MOBILE-FIRST              */}
         {/* ================================================================= */}
         {currentScreen === "home" && (
-          <main className="flex-1 flex flex-col justify-between p-4 sm:p-6">
-            <div>
-              {/* Banner de Acción Principal + Accesos Rápidos por Categoría */}
-              <section className="rounded-2xl bg-linear-to-r from-[#081D30] via-[#0d2b47] to-[#12385b] p-5 text-white shadow-lg">
-                <div>
-                  <h2 className="text-lg font-extrabold tracking-tight text-white">
-                    ¿Detectaste un incidente en la vía pública?
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-300 leading-snug">
-                    Reporta daños de asfalto o redes para canalización inmediata a MML y Sedapal.
-                  </p>
-                </div>
+          <main className="flex flex-1 flex-col space-y-5 p-4 sm:p-5">
+            {/* Tarjeta Hero Principal */}
+            <section className="rounded-xl bg-[#081D30] p-5 text-white">
+              <h2 className="text-lg font-bold tracking-tight text-white leading-snug">
+                ¿Detectaste un incidente en la vía pública?
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                Reporta daños de asfalto o redes para canalización a tu
+                municipalidad o SEDAPAL según tu ubicación.
+              </p>
 
+              <button
+                type="button"
+                onClick={() => setCurrentScreen("select_category")}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-[#B91C1C] py-3 text-xs sm:text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#991B1B] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#081D30] cursor-pointer"
+              >
+                <AlertTriangle size={17} aria-hidden="true" />
+                <span>Reportar incidente</span>
+              </button>
+            </section>
+
+            {/* Sección 1: Reporte rápido */}
+            <section aria-labelledby="home-quick-report-heading">
+              <div className="mb-2 flex items-center justify-between">
+                <h3
+                  id="home-quick-report-heading"
+                  className="text-xs font-semibold text-[#475569]"
+                >
+                  Reporte rápido
+                </h3>
                 <button
                   type="button"
                   onClick={() => setCurrentScreen("select_category")}
-                  className="mt-4 flex w-full items-center justify-center gap-2.5 rounded-xl bg-red-600 py-3.5 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white shadow-lg transition hover:bg-red-500 active:scale-[0.98] cursor-pointer"
+                  className="rounded text-[11px] font-semibold text-[#1E5678] hover:text-[#16425E] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
                 >
-                  <AlertTriangle size={18} />
-                  <span>Reportar Incidente</span>
+                  Ver todas
                 </button>
+              </div>
 
-                {/* Atajos rápidos por tipo de incidente (2x2 compacto e interactivo) */}
-                <div className="mt-4 border-t border-white/10 pt-3.5">
-                  <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-300">
-                    Acceso rápido por categoría frecuente:
-                  </p>
-                  {isCategoriesLoading ? (
-                    <div className="flex items-center gap-2 py-3 text-[11px] text-slate-300">
-                      <Loader2 size={14} className="animate-spin" />
-                      <span>Cargando categorías viales...</span>
-                    </div>
-                  ) : categoriesError ? (
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-100">
-                      <span>No se pudo cargar el catálogo.</span>
-                      <button
-                        type="button"
-                        onClick={fetchCategories}
-                        className="shrink-0 rounded-md bg-white/15 px-2.5 py-1 font-bold text-white hover:bg-white/25 transition cursor-pointer"
-                      >
-                        Reintentar
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-2 gap-2">
-                      {categories.slice(0, 4).map((category) => {
-                        const Icon = getCategoryIconComponent(category);
-                        return (
-                          <button
-                            key={category.id}
-                            type="button"
-                            onClick={() => selectCategory(category)}
-                            className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-2 text-left hover:bg-white/15 hover:border-white/25 active:scale-[0.97] transition cursor-pointer"
-                          >
-                            <div className="rounded-lg bg-white/10 p-1.5 text-blue-300 shrink-0">
-                              <Icon size={15} />
-                            </div>
-                            <span className="line-clamp-2 text-[11px] font-semibold text-slate-100 leading-tight">
-                              {category.name}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+              {isCategoriesLoading ? (
+                <div className="flex items-center gap-2 rounded-xl border border-[#D8E0E8] bg-white px-3.5 py-4 text-xs text-[#475569]">
+                  <Loader2
+                    size={15}
+                    className="animate-spin text-[#081D30]"
+                    aria-hidden="true"
+                  />
+                  <span>Cargando categorías viales…</span>
                 </div>
-              </section>
+              ) : categoriesError ? (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-3 text-xs text-[#92400E]">
+                  <span>No se pudo cargar el catálogo.</span>
+                  <button
+                    type="button"
+                    onClick={fetchCategories}
+                    className="shrink-0 rounded-lg border border-[#FDE68A] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#92400E] hover:bg-[#FFFBEB] cursor-pointer"
+                  >
+                    Reintentar
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  {categories.slice(0, 4).map((category) => {
+                    const Icon = getCategoryIconComponent(category);
+                    return (
+                      <button
+                        key={category.id}
+                        type="button"
+                        onClick={() => selectCategory(category)}
+                        className="flex items-center gap-2.5 rounded-xl border border-[#D8E0E8] bg-white p-3 text-left transition-[border-color,background-color,transform] duration-150 hover:border-[#1E5678] hover:bg-[#F8FAFC] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
+                      >
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#D8E0E8] bg-[#F8FAFC] text-[#081D30]">
+                          <Icon size={15} aria-hidden="true" />
+                        </div>
+                        <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-[#0F172A]">
+                          {category.name}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
 
-              {/* Cuadrícula de 2 Tarjetas de Navegación */}
-              <div className="grid grid-cols-2 gap-3 mt-4">
-                {/* Tarjeta Mis Reportes */}
+            {/* Sección 2: Seguimiento y mapa */}
+            <section aria-labelledby="home-tracking-heading">
+              <h3
+                id="home-tracking-heading"
+                className="mb-2 text-xs font-semibold text-[#475569]"
+              >
+                Seguimiento y mapa
+              </h3>
+              <div className="divide-y divide-[#D8E0E8] overflow-hidden rounded-xl border border-[#D8E0E8] bg-white">
                 <button
                   type="button"
                   onClick={() => setCurrentScreen("history")}
-                  className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 text-left shadow-2xs transition hover:border-blue-400 hover:shadow-xs cursor-pointer"
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1E5678] cursor-pointer"
                 >
-                  <div className="rounded-lg bg-blue-50 p-2 text-blue-600 mb-3">
-                    <Clock size={20} />
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#081D30] text-white">
+                      <Clock size={17} aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-sm font-semibold text-[#0F172A]">
+                        Mis Reportes
+                      </span>
+                      <span className="block text-xs text-[#64748B] tabular-nums">
+                        {citizenIncidents.length}{" "}
+                        {citizenIncidents.length === 1
+                          ? "registrado"
+                          : "registrados"}
+                      </span>
+                    </div>
                   </div>
-                  <span className="text-xs font-bold text-slate-800">Mis Reportes</span>
-                  <span className="text-[11px] text-slate-500">{citizenIncidents.length} registrados</span>
+                  <ChevronRight
+                    size={17}
+                    className="shrink-0 text-[#64748B]"
+                    aria-hidden="true"
+                  />
                 </button>
 
-                {/* Tarjeta Monitor Vial */}
                 <button
                   type="button"
                   onClick={() => setCurrentScreen("monitor")}
-                  className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 text-left shadow-2xs transition hover:border-emerald-400 hover:shadow-xs cursor-pointer"
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1E5678] cursor-pointer"
                 >
-                  <div className="rounded-lg bg-emerald-50 p-2 text-emerald-600 mb-3">
-                    <Layers size={20} />
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#1E5678] text-white">
+                      <Layers size={17} aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-sm font-semibold text-[#0F172A]">
+                        Monitor Vial
+                      </span>
+                      <span className="block text-xs text-[#64748B]">
+                        Mapa de incidentes en tu zona
+                      </span>
+                    </div>
                   </div>
-                  <span className="text-xs font-bold text-slate-800">Monitor Vial</span>
-                  <span className="text-[11px] text-slate-500">Lima Metropolitana</span>
+                  <ChevronRight
+                    size={17}
+                    className="shrink-0 text-[#64748B]"
+                    aria-hidden="true"
+                  />
                 </button>
               </div>
-            </div>
-
-            {/* Nota Institucional al Pie */}
-            <p className="mt-auto pt-6 pb-2 text-center text-[11px] leading-relaxed text-slate-400">
-              Canalización directa con las cuadrillas de MML y SEDAPAL vía REST y WebSockets.
-            </p>
+            </section>
           </main>
         )}
 
         {/* ================================================================= */}
-        {/* PANTALLA: CENTRO DE NOTIFICACIONES (NATIVO MÓVIL)                */}
+        {/* PANTALLA: CENTRO DE NOTIFICACIONES (NATIVO MÓVIL)                 */}
         {/* ================================================================= */}
         {currentScreen === "notifications" && (
           <main className="flex-1 overflow-y-auto p-4 sm:p-5">
             {/* Cabecera con BackButton y Título */}
             <div className="mb-4 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex min-w-0 items-center gap-2">
                 <BackButton onClick={() => setCurrentScreen("home")} />
-                <h2 className="truncate text-sm sm:text-base font-bold uppercase tracking-wide text-slate-800">
-                  Centro de Notificaciones
+                <h2 className="truncate text-base font-semibold tracking-tight text-[#0F172A]">
+                  Centro de notificaciones
                 </h2>
               </div>
               {unreadCount > 0 && (
                 <button
                   type="button"
                   onClick={handleMarkAllAsRead}
-                  className="shrink-0 text-[11px] font-bold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                  className="shrink-0 rounded text-xs font-semibold text-[#1E5678] transition-colors duration-150 hover:text-[#16425E] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
                 >
                   Marcar leídas
                 </button>
@@ -1529,14 +1584,14 @@ export const CitizenPortalPage = () => {
             </div>
 
             {/* Pestañas "Todas" y "No leídas" */}
-            <div className="mb-4 flex rounded-xl bg-slate-200/80 p-1 border border-slate-200">
+            <div className="mb-4 flex rounded-xl border border-[#D8E0E8] bg-[#E2E8F0]/70 p-1">
               <button
                 type="button"
                 onClick={() => setNotificationTab("todas")}
-                className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition cursor-pointer ${
+                className={`flex-1 rounded-lg py-1.5 text-xs font-semibold tabular-nums transition-colors duration-150 cursor-pointer ${
                   notificationTab === "todas"
-                    ? "bg-white text-slate-900 shadow-2xs"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-white text-[#081D30]"
+                    : "text-[#475569] hover:text-[#0F172A]"
                 }`}
               >
                 Todas ({notifications.length})
@@ -1544,10 +1599,10 @@ export const CitizenPortalPage = () => {
               <button
                 type="button"
                 onClick={() => setNotificationTab("no_leidas")}
-                className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition cursor-pointer ${
+                className={`flex-1 rounded-lg py-1.5 text-xs font-semibold tabular-nums transition-colors duration-150 cursor-pointer ${
                   notificationTab === "no_leidas"
-                    ? "bg-white text-slate-900 shadow-2xs"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-white text-[#081D30]"
+                    : "text-[#475569] hover:text-[#0F172A]"
                 }`}
               >
                 No leídas ({unreadCount})
@@ -1556,15 +1611,22 @@ export const CitizenPortalPage = () => {
 
             {/* Lista de Notificaciones */}
             {notificationsError && (
-              <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              <div
+                role="alert"
+                className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs text-[#991B1B]"
+              >
                 <div className="flex items-start gap-2">
-                  <AlertTriangle size={15} className="mt-0.5 shrink-0 text-red-600" />
+                  <AlertTriangle
+                    size={15}
+                    className="mt-0.5 shrink-0 text-[#B91C1C]"
+                    aria-hidden="true"
+                  />
                   <span>{notificationsError}</span>
                 </div>
                 <button
                   type="button"
                   onClick={fetchNotifications}
-                  className="shrink-0 rounded-lg border border-red-300 bg-white px-2.5 py-1 text-[11px] font-bold text-red-700 hover:bg-red-100 cursor-pointer"
+                  className="shrink-0 rounded-lg border border-[#FECACA] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
                 >
                   Reintentar
                 </button>
@@ -1572,23 +1634,29 @@ export const CitizenPortalPage = () => {
             )}
 
             {isNotificationsLoading ? (
-              <div className="py-12 text-center text-xs text-slate-500">
+              <div className="py-12 text-center text-xs text-[#475569]">
                 <Loader2
                   size={20}
                   className="mx-auto mb-2 animate-spin text-[#081D30]"
+                  aria-hidden="true"
                 />
-                Consultando tus notificaciones...
+                Consultando tus notificaciones…
               </div>
             ) : displayedNotifications.length === 0 ? (
-              <div className="py-16 text-center text-slate-400">
-                <Bell size={36} className="mx-auto mb-2 opacity-40" />
-                <p className="text-xs font-semibold text-slate-600">
+              <div className="rounded-xl border border-[#D8E0E8] bg-white px-4 py-12 text-center">
+                <Bell
+                  size={30}
+                  className="mx-auto mb-2 text-[#64748B]"
+                  aria-hidden="true"
+                />
+                <p className="text-xs font-semibold text-[#0F172A]">
                   {notificationTab === "no_leidas"
                     ? "No tienes notificaciones pendientes por leer"
                     : "Aún no has recibido notificaciones"}
                 </p>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Las actualizaciones de tus reportes y avisos institucionales aparecerán aquí.
+                <p className="mt-1 text-[11px] text-[#64748B]">
+                  Las actualizaciones de tus reportes y avisos institucionales
+                  aparecerán aquí.
                 </p>
               </div>
             ) : (
@@ -1607,23 +1675,25 @@ export const CitizenPortalPage = () => {
                     <article
                       key={notif.id}
                       onClick={() => handleSelectNotification(notif)}
-                      className={`relative flex items-start gap-3 rounded-xl border p-3.5 text-left transition cursor-pointer ${
+                      className={`relative flex items-start gap-3 rounded-xl border p-3.5 text-left transition-[border-color,background-color] duration-150 cursor-pointer ${
                         !notif.is_read
                           ? unreadCardClass
-                          : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60 shadow-2xs"
+                          : "border-[#D8E0E8] bg-white hover:border-[#1E5678] hover:bg-[#F8FAFC]"
                       }`}
                     >
                       <div
                         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${iconBgClass}`}
                       >
-                        <NotifIcon size={18} />
+                        <NotifIcon size={17} aria-hidden="true" />
                       </div>
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
                           <span
-                            className={`truncate text-xs font-bold ${
-                              !notif.is_read ? "text-slate-900" : "text-slate-700"
+                            className={`truncate text-xs font-semibold ${
+                              !notif.is_read
+                                ? "text-[#0F172A]"
+                                : "text-[#475569]"
                             }`}
                           >
                             {notif.title}
@@ -1631,32 +1701,33 @@ export const CitizenPortalPage = () => {
                           {!notif.is_read && (
                             <span
                               className={`h-2 w-2 shrink-0 rounded-full ring-2 ${dotClass}`}
+                              aria-label="No leída"
                             />
                           )}
                         </div>
 
                         <div className="mt-1 flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${badgeClass}`}
+                            className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${badgeClass}`}
                           >
                             {typeLabel}
                           </span>
                           {notif.ticket_folio && (
-                            <span className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600">
+                            <span className="rounded border border-[#D8E0E8] bg-[#F8FAFC] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#475569]">
                               {notif.ticket_folio}
                             </span>
                           )}
                         </div>
 
-                        <p className="mt-1.5 text-xs text-slate-600 leading-snug break-words">
+                        <p className="mt-1.5 break-words text-xs leading-snug text-[#475569]">
                           {notif.message}
                         </p>
 
-                        <div className="mt-2.5 flex items-center justify-between text-[10px] text-slate-400">
+                        <div className="mt-2.5 flex items-center justify-between text-[11px] text-[#64748B]">
                           <span>{formatNotificationDate(notif.created_at)}</span>
                           {(notif.report_id || notif.ticket_folio) && (
-                            <span className="font-semibold text-blue-600 hover:underline">
-                              Ver reporte →
+                            <span className="font-semibold text-[#1E5678]">
+                              Ver reporte
                             </span>
                           )}
                         </div>
@@ -1676,103 +1747,105 @@ export const CitizenPortalPage = () => {
           <main className="flex-1 overflow-y-auto p-4 sm:p-5">
             <div className="mb-4 flex items-center gap-2">
               <BackButton onClick={() => setCurrentScreen("home")} />
-              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-800">
-                Mi Perfil Ciudadano
+              <h2 className="text-base font-semibold tracking-tight text-[#0F172A]">
+                Mi perfil ciudadano
               </h2>
             </div>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+            <section className="rounded-xl border border-[#D8E0E8] bg-white p-5">
               {/* A. Cabecera Centrada del Usuario */}
               <div className="text-center">
                 <div
-                  className={`mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-linear-to-br from-[#081D30] to-blue-700 text-2xl font-extrabold tracking-wider text-white shadow-md mb-3 ${
-                    user?.dos_pasos_activo ? "ring-2 ring-emerald-500 ring-offset-2" : ""
+                  className={`mx-auto mb-3 flex h-18 w-18 items-center justify-center rounded-full bg-[#081D30] text-xl font-bold tracking-wider text-white ${
+                    user?.dos_pasos_activo
+                      ? "ring-2 ring-emerald-600 ring-offset-2"
+                      : ""
                   }`}
                 >
                   {userInitials}
                 </div>
-                <h3 className="text-center text-base font-extrabold text-slate-900">
+                <h3 className="text-center text-base font-semibold text-[#0F172A]">
                   {user?.name}
                 </h3>
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-                  <span className="border border-slate-300 bg-slate-100 text-slate-700 rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase">
-                    Ciudadano Registrado
+                  <span className="rounded-md border border-[#CBD5E1] bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold text-[#334155]">
+                    Ciudadano registrado
                   </span>
                   {user?.dos_pasos_activo ? (
-                    <span className="border border-emerald-300 bg-emerald-50 text-emerald-800 rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase">
-                      2FA Activo
+                    <span className="rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold text-[#065F46]">
+                      2FA activo
                     </span>
                   ) : (
-                    <span className="border border-amber-300 bg-amber-50 text-amber-800 rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase">
-                      Sin 2FA Activo
+                    <span className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-0.5 text-[10px] font-semibold text-[#475569]">
+                      2FA inactivo
                     </span>
                   )}
                 </div>
               </div>
 
-              {/* B. Lista Tipográfica de Datos (Sin cajas grises pesadas) */}
-              <div className="mt-5 space-y-3.5 border-t border-slate-100 pt-4 text-left">
+              {/* B. Lista Tipográfica de Datos */}
+              <div className="mt-5 space-y-3.5 border-t border-[#D8E0E8] pt-4 text-left">
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <p className="text-[11px] font-medium text-[#64748B]">
                     Nombres completos
                   </p>
-                  <p className="mt-0.5 text-xs font-semibold text-slate-800">
+                  <p className="mt-0.5 text-xs font-semibold text-[#0F172A]">
                     {user?.name || "No especificado"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <p className="text-[11px] font-medium text-[#64748B]">
                     Documento Nacional de Identidad (DNI)
                   </p>
                   <p
                     data-testid="profile-dni-value"
-                    className="mt-0.5 font-mono text-xs font-bold text-slate-800"
+                    className="mt-0.5 font-mono text-xs font-semibold text-[#0F172A] tabular-nums"
                   >
                     {user?.dni || "No especificado"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <p className="text-[11px] font-medium text-[#64748B]">
                     Correo electrónico
                   </p>
-                  <p className="mt-0.5 text-xs font-semibold text-slate-800 break-all">
+                  <p className="mt-0.5 break-all text-xs font-semibold text-[#0F172A]">
                     {user?.email}
                   </p>
                 </div>
               </div>
 
-              {/* C. Módulo 2FA como Fila de Acción (No tarjeta dentro de tarjeta) */}
-              <div className="mt-5 border-t border-slate-100 pt-4">
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                  <div className="flex items-center gap-2.5">
+              {/* C. Fila compacta de Autenticación en Dos Pasos */}
+              <div className="mt-5 border-t border-[#D8E0E8] pt-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
                     <div
-                      className={`p-2 rounded-lg border ${
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
                         user?.dos_pasos_activo
-                          ? "bg-emerald-100 text-emerald-700 border-emerald-200"
-                          : "bg-amber-100 text-amber-700 border-amber-200"
+                          ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
+                          : "border-[#D8E0E8] bg-[#F8FAFC] text-[#475569]"
                       }`}
                     >
                       {user?.dos_pasos_activo ? (
-                        <ShieldCheck size={18} />
+                        <ShieldCheck size={16} aria-hidden="true" />
                       ) : (
-                        <ShieldAlert size={18} />
+                        <ShieldAlert size={16} aria-hidden="true" />
                       )}
                     </div>
-                    <div>
-                      <p className="text-xs font-bold text-slate-800">
-                        Autenticación en Dos Pasos
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[#0F172A]">
+                        Autenticación en dos pasos
                       </p>
-                      <p className="text-[10px] text-slate-500">
+                      <p className="text-[11px] text-[#64748B]">
                         {user?.dos_pasos_activo
                           ? "Protección TOTP activa"
-                          : "Seguridad adicional requerida"}
+                          : "Protección TOTP inactiva"}
                       </p>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setIsSecurityModalOpen(true)}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-100 active:scale-95 transition cursor-pointer"
+                    className="shrink-0 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] transition-[background-color,border-color,transform] duration-150 hover:border-[#1E5678] hover:bg-[#F8FAFC] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
                   >
                     {user?.dos_pasos_activo ? "Gestionar" : "Configurar"}
                   </button>
@@ -1783,10 +1856,10 @@ export const CitizenPortalPage = () => {
               <button
                 type="button"
                 onClick={logout}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 py-3 text-xs font-bold uppercase text-white shadow-sm transition hover:bg-red-700 active:scale-[0.98] cursor-pointer"
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-[#B91C1C] py-2.5 text-xs font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#991B1B] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B91C1C] focus-visible:ring-offset-2 cursor-pointer"
               >
-                <LogOut size={16} />
-                <span>Cerrar Sesión</span>
+                <LogOut size={15} aria-hidden="true" />
+                <span>Cerrar sesión</span>
               </button>
             </section>
           </main>
@@ -1796,39 +1869,44 @@ export const CitizenPortalPage = () => {
         {/* PANTALLA: SELECCIONAR CATEGORÍA DE REPORTE                        */}
         {/* ================================================================= */}
         {currentScreen === "select_category" && (
-          <main className="flex-1 p-4 sm:p-6 max-w-2xl w-full mx-auto">
+          <main className="mx-auto w-full max-w-2xl flex-1 p-4 sm:p-5">
             <div className="mb-4 flex items-center gap-2">
               <BackButton onClick={() => setCurrentScreen("home")} />
-              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-800">
+              <h2 className="text-base font-semibold tracking-tight text-[#0F172A]">
                 Seleccione el tipo de daño vial
               </h2>
             </div>
 
             {isCategoriesLoading ? (
-              <div className="py-12 text-center text-xs text-slate-500">
+              <div className="py-12 text-center text-xs text-[#475569]">
                 <Loader2
-                  size={22}
+                  size={20}
                   className="mx-auto mb-2 animate-spin text-[#081D30]"
+                  aria-hidden="true"
                 />
-                Cargando catálogo de categorías desde el servidor...
+                Cargando catálogo de categorías…
               </div>
             ) : categoriesError ? (
-              <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-center space-y-3">
-                <AlertTriangle size={24} className="mx-auto text-red-600" />
-                <p className="text-xs font-semibold text-red-800">
+              <div className="space-y-3 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-center">
+                <AlertTriangle
+                  size={22}
+                  className="mx-auto text-[#B91C1C]"
+                  aria-hidden="true"
+                />
+                <p className="text-xs font-semibold text-[#991B1B]">
                   {categoriesError}
                 </p>
                 <button
                   type="button"
                   onClick={fetchCategories}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#081D30] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#081D30] px-4 py-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#102A43] cursor-pointer"
                 >
-                  <RefreshCw size={14} />
+                  <RefreshCw size={14} aria-hidden="true" />
                   <span>Reintentar</span>
                 </button>
               </div>
             ) : categories.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+              <div className="rounded-xl border border-[#D8E0E8] bg-white p-8 text-center text-xs text-[#475569]">
                 No existen categorías viales disponibles en este momento.
               </div>
             ) : (
@@ -1843,27 +1921,28 @@ export const CitizenPortalPage = () => {
                       key={category.id}
                       type="button"
                       onClick={() => selectCategory(category)}
-                      className="flex w-full items-center justify-between rounded-xl border border-slate-300 bg-white p-4 text-left shadow-2xs transition hover:border-[#081D30] cursor-pointer"
+                      className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#D8E0E8] bg-white p-3.5 text-left transition-[border-color,background-color,transform] duration-150 hover:border-[#1E5678] hover:bg-[#F8FAFC] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
                         <div
-                          className={`rounded-lg border p-2.5 ${
-                            categoryIconStyles[category.id] ||
-                            categoryIconStyles["CAT-05"]
-                          }`}
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border ${categoryIconStyle}`}
                         >
-                          <Icon size={21} />
+                          <Icon size={19} aria-hidden="true" />
                         </div>
-                        <div>
-                          <p className="text-xs sm:text-sm font-bold text-slate-800">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[#0F172A]">
                             {category.name}
                           </p>
-                          <span className="mt-0.5 block text-[11px] text-slate-500">
+                          <span className="mt-0.5 block text-xs text-[#64748B]">
                             {competenceLabel}
                           </span>
                         </div>
                       </div>
-                      <ChevronRight size={18} className="text-slate-400" />
+                      <ChevronRight
+                        size={17}
+                        className="shrink-0 text-[#64748B]"
+                        aria-hidden="true"
+                      />
                     </button>
                   );
                 })}
@@ -1876,7 +1955,7 @@ export const CitizenPortalPage = () => {
         {/* PANTALLA: CONFIRMAR Y ENVIAR REPORTE                              */}
         {/* ================================================================= */}
         {currentScreen === "confirm_report" && selectedCategory && (
-          <main className="flex-1 overflow-y-auto p-4 sm:p-6 max-w-2xl w-full mx-auto">
+          <main className="mx-auto w-full max-w-2xl flex-1 overflow-y-auto p-4 sm:p-5">
             <form
               onSubmit={(event) => {
                 event.preventDefault();
@@ -1884,38 +1963,37 @@ export const CitizenPortalPage = () => {
                 setSubmitError(null);
                 setShowTransmitConfirm(true);
               }}
-              className="space-y-4"
+              className="space-y-3.5"
             >
               <div className="flex items-center gap-2">
                 <BackButton
                   onClick={() => setCurrentScreen("select_category")}
                 />
-                <div>
-                  <h2 className="text-sm font-bold uppercase tracking-wide text-slate-800">
-                    Confirmar reporte ciudadano
-                  </h2>
-                  <p className="text-[11px] text-slate-500">
-                    Revise la ubicación y detalles antes de transmitir.
-                  </p>
-                </div>
+                <h2 className="text-base font-semibold tracking-tight text-[#0F172A]">
+                  Confirmar reporte ciudadano
+                </h2>
               </div>
 
               {submitError && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800">
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3.5 text-xs text-[#991B1B]"
+                >
                   <AlertTriangle
                     size={16}
-                    className="mt-0.5 shrink-0 text-red-600"
+                    className="mt-0.5 shrink-0 text-[#B91C1C]"
+                    aria-hidden="true"
                   />
                   <span className="leading-relaxed">{submitError}</span>
                 </div>
               )}
 
-              {/* Resumen de Clasificación con severidad fija de solo lectura */}
-              <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+              {/* Card 1: Resumen de clasificación */}
+              <section className="space-y-2.5 rounded-xl border border-[#D8E0E8] bg-white p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-[10px] font-bold uppercase text-slate-500">
-                    Resumen de Clasificación
-                  </p>
+                  <h3 className="text-xs font-semibold text-[#0F172A]">
+                    Resumen de clasificación
+                  </h3>
                   {(() => {
                     const sevKey = normalizeSeverityKey(
                       selectedCategory.severidad_defecto ||
@@ -1925,7 +2003,7 @@ export const CitizenPortalPage = () => {
                     const sevMeta = SEVERITY_META[sevKey] || SEVERITY_META.MEDIA;
                     return (
                       <span
-                        className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${sevMeta.badge}`}
+                        className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase ${sevMeta.badge}`}
                         title="Nivel de severidad asignado por categoría"
                       >
                         Severidad: {sevMeta.label}
@@ -1933,44 +2011,49 @@ export const CitizenPortalPage = () => {
                     );
                   })()}
                 </div>
-                <div className="text-xs">
-                  <p className="font-bold text-slate-800 text-sm">
-                    {selectedCategory.name}
-                  </p>
-                  <p className="mt-1 text-slate-500">
-                    Entidad receptora:{" "}
-                    {isLocating || isCheckingJurisdiction ? (
-                      <strong className="text-blue-700">
-                        Verificando jurisdicción...
-                      </strong>
-                    ) : assignedEntityLabel ? (
-                      <strong className="text-slate-800">
-                        {assignedEntityLabel}
-                      </strong>
-                    ) : jurisdictionInfo?.cobertura === false ? (
-                      <strong className="text-rose-700">
-                        Sin cobertura en esta ubicación
-                      </strong>
-                    ) : (
-                      <strong className="text-slate-600">
-                        {getCategoryCompetenceLabel(selectedCategory.id)}
-                      </strong>
-                    )}
-                  </p>
+
+                <p className="text-sm font-semibold text-[#0F172A]">
+                  {selectedCategory.name}
+                </p>
+
+                <div className="border-t border-[#D8E0E8] pt-2 text-xs">
+                  <span className="block text-[11px] font-medium text-[#64748B]">
+                    Entidad receptora
+                  </span>
+                  {isLocating || isCheckingJurisdiction ? (
+                    <span className="mt-0.5 block font-semibold text-[#1E5678]">
+                      Verificando jurisdicción…
+                    </span>
+                  ) : assignedEntityLabel ? (
+                    <span className="mt-0.5 block font-semibold text-[#081D30]">
+                      {assignedEntityLabel}
+                    </span>
+                  ) : jurisdictionInfo?.cobertura === false ? (
+                    <span className="mt-0.5 block font-semibold text-[#B91C1C]">
+                      Sin cobertura en esta ubicación
+                    </span>
+                  ) : (
+                    <span className="mt-0.5 block font-medium text-[#475569]">
+                      {getCategoryCompetenceLabel(selectedCategory.id)}
+                    </span>
+                  )}
                 </div>
               </section>
 
               {/* Alerta destacada si no hay cobertura de jurisdicción */}
               {jurisdictionInfo?.cobertura === false && (
-                <section className="rounded-xl border border-rose-300 bg-rose-50 p-4 space-y-3">
-                  <div className="flex items-start gap-2.5 text-xs text-rose-900">
+                <section className="space-y-3 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-4">
+                  <div className="flex items-start gap-2.5 text-xs text-[#991B1B]">
                     <AlertTriangle
-                      size={18}
-                      className="mt-0.5 shrink-0 text-rose-600"
+                      size={17}
+                      className="mt-0.5 shrink-0 text-[#B91C1C]"
+                      aria-hidden="true"
                     />
                     <div>
-                      <p className="font-bold">Ubicación fuera de cobertura</p>
-                      <p className="mt-1 text-[11px] leading-relaxed text-rose-800">
+                      <p className="font-semibold">
+                        Ubicación fuera de cobertura
+                      </p>
+                      <p className="mt-1 text-[11px] leading-relaxed text-[#991B1B]">
                         {jurisdictionInfo.mensaje ||
                           "Lo sentimos, no hay una entidad con jurisdicción en tu ubicación para este tipo de incidente."}
                       </p>
@@ -1980,14 +2063,14 @@ export const CitizenPortalPage = () => {
                     <button
                       type="button"
                       onClick={() => setCurrentScreen("select_category")}
-                      className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-bold text-rose-800 hover:bg-rose-100 cursor-pointer"
+                      className="rounded-lg border border-[#FECACA] bg-white px-3 py-1.5 text-xs font-semibold text-[#991B1B] transition-colors duration-150 hover:bg-[#FEF2F2] cursor-pointer"
                     >
                       Cambiar categoría
                     </button>
                     <button
                       type="button"
                       onClick={() => setCurrentScreen("home")}
-                      className="rounded-lg bg-[#081D30] px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer"
+                      className="rounded-lg bg-[#081D30] px-3 py-1.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#102A43] cursor-pointer"
                     >
                       Volver al inicio
                     </button>
@@ -1995,23 +2078,34 @@ export const CitizenPortalPage = () => {
                 </section>
               )}
 
-              {/* Ubicación Georreferenciada y Verificación Nominatim */}
-              <section className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+              {/* Card 2: Ubicación georreferenciada */}
+              <section className="space-y-3 rounded-xl border border-[#D8E0E8] bg-white p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-[10px] font-bold uppercase text-slate-500">
-                    Ubicación Georreferenciada
-                  </p>
+                  <h3 className="text-xs font-semibold text-[#0F172A]">
+                    Ubicación georreferenciada
+                  </h3>
                   {isLocating ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-0.5 text-[10px] font-bold text-blue-700">
-                      <Loader2 size={11} className="animate-spin" />
-                      Capturando GPS...
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#1E5678]">
+                      <Loader2
+                        size={12}
+                        className="animate-spin"
+                        aria-hidden="true"
+                      />
+                      Capturando GPS…
                     </span>
-                  ) : reportGeoStatus === "granted" && reportCoords ? (
-                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                      GPS fijado
-                    </span>
+                  ) : reportCoords ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        requestReportGeolocation(selectedCategory.id)
+                      }
+                      disabled={isLocating || isCheckingJurisdiction}
+                      className="rounded text-[11px] font-semibold text-[#1E5678] transition-colors duration-150 hover:text-[#16425E] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] disabled:opacity-50 cursor-pointer"
+                    >
+                      Actualizar GPS
+                    </button>
                   ) : (
-                    <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-bold text-rose-700">
+                    <span className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2 py-0.5 text-[10px] font-semibold text-[#991B1B]">
                       {reportGeoStatus === "denied"
                         ? "Permiso GPS denegado"
                         : "GPS no disponible"}
@@ -2020,11 +2114,12 @@ export const CitizenPortalPage = () => {
                 </div>
 
                 {reportGeoError && (
-                  <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-2 text-xs text-amber-900">
+                  <div className="space-y-2 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-3 text-xs text-[#92400E]">
                     <div className="flex items-start gap-2">
                       <AlertTriangle
                         size={15}
-                        className="mt-0.5 shrink-0 text-amber-600"
+                        className="mt-0.5 shrink-0 text-[#92400E]"
+                        aria-hidden="true"
                       />
                       <p className="text-[11px] leading-relaxed">
                         {reportGeoError}
@@ -2036,64 +2131,50 @@ export const CitizenPortalPage = () => {
                         requestReportGeolocation(selectedCategory.id)
                       }
                       disabled={isLocating}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#081D30] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#081D30] px-3 py-1.5 text-[11px] font-semibold text-white transition-colors duration-150 hover:bg-[#102A43] disabled:opacity-50 cursor-pointer"
                     >
-                      <Navigation size={12} />
+                      <Navigation size={12} aria-hidden="true" />
                       <span>Reintentar GPS</span>
                     </button>
                   </div>
                 )}
 
                 {reportCoords && (
-                  <>
-                    <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-700">
-                      <div className="flex items-center gap-2">
-                        <MapPin size={16} className="text-blue-600" />
-                        <span>Coordenadas capturadas</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          requestReportGeolocation(selectedCategory.id)
-                        }
-                        disabled={isLocating || isCheckingJurisdiction}
-                        className="text-[11px] font-bold text-blue-600 hover:underline disabled:opacity-50 cursor-pointer"
-                      >
-                        Actualizar GPS
-                      </button>
-                    </div>
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-1">
-                      <p className="font-mono text-[11px] text-slate-600">
-                        Lat: {reportCoords.lat} | Lng: {reportCoords.lng}
-                      </p>
-                      <p className="text-[11px] text-slate-600">
-                        Distrito detectado:{" "}
-                        <strong className="font-bold text-slate-800">
-                          {isCheckingJurisdiction
-                            ? "Detectando..."
-                            : districtName || "No detectado"}
-                        </strong>
-                      </p>
-                    </div>
-                  </>
+                  <div className="space-y-1 text-xs">
+                    <p className="text-[#475569]">
+                      Distrito detectado:{" "}
+                      <strong className="font-semibold text-[#0F172A]">
+                        {isCheckingJurisdiction
+                          ? "Detectando…"
+                          : districtName || "No detectado"}
+                      </strong>
+                    </p>
+                    <p className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                      Lat {reportCoords.lat} · Lng {reportCoords.lng}
+                    </p>
+                  </div>
                 )}
 
                 {isCheckingJurisdiction && (
-                  <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] font-semibold text-blue-800">
-                    <Loader2 size={13} className="animate-spin shrink-0" />
+                  <div className="flex items-center gap-2 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-3 py-2 text-[11px] font-medium text-[#075985]">
+                    <Loader2
+                      size={13}
+                      className="shrink-0 animate-spin"
+                      aria-hidden="true"
+                    />
                     <span>
-                      Consultando dirección real y verificando cobertura de
-                      entidad...
+                      Consultando dirección real y verificando cobertura…
                     </span>
                   </div>
                 )}
 
                 {jurisdictionError && (
-                  <div className="rounded-lg border border-red-200 bg-red-50 p-3 space-y-2 text-xs text-red-800">
+                  <div className="space-y-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs text-[#991B1B]">
                     <div className="flex items-start gap-2">
                       <AlertTriangle
                         size={15}
-                        className="mt-0.5 shrink-0 text-red-600"
+                        className="mt-0.5 shrink-0 text-[#B91C1C]"
+                        aria-hidden="true"
                       />
                       <p className="text-[11px] leading-relaxed">
                         {jurisdictionError}
@@ -2109,9 +2190,9 @@ export const CitizenPortalPage = () => {
                             selectedCategory.id,
                           )
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-300 bg-white px-2.5 py-1 text-[11px] font-bold text-red-700 hover:bg-red-100 cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#FECACA] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
                       >
-                        <RefreshCw size={12} />
+                        <RefreshCw size={12} aria-hidden="true" />
                         <span>Reintentar verificación</span>
                       </button>
                     )}
@@ -2119,36 +2200,45 @@ export const CitizenPortalPage = () => {
                 )}
 
                 <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                    Dirección o referencia
+                  <label
+                    htmlFor="report-address-reference"
+                    className="mb-1.5 block text-xs font-medium text-[#475569]"
+                  >
+                    Referencia de lugar
                   </label>
                   <textarea
+                    id="report-address-reference"
+                    name="addressReference"
                     rows={2}
                     value={addressReference}
                     onChange={(e) => setAddressReference(e.target.value)}
                     disabled={isCheckingJurisdiction}
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs leading-relaxed outline-none focus:border-[#081D30] disabled:bg-slate-100 resize-y"
-                    placeholder="Ej. Av. Abancay cdra. 4, frente a..."
+                    className="w-full resize-y rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-xs leading-relaxed text-[#0F172A] placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:border-[#1E5678] focus:ring-2 focus:ring-[#1E5678]/20 focus:outline-none disabled:bg-[#F8FAFC] disabled:text-[#64748B]"
+                    placeholder="Ej. Av. Abancay cdra. 4, frente a…"
                   />
                 </div>
               </section>
 
-              {/* Evidencia fotográfica real (File + ObjectURL + validación 5MB) */}
-              <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+              {/* Card 3: Evidencia fotográfica */}
+              <section className="space-y-2.5 rounded-xl border border-[#D8E0E8] bg-white p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-[10px] font-bold uppercase text-slate-500">
-                    Evidencia fotográfica opcional
-                  </p>
-                  <span className="text-[10px] text-slate-400">
+                  <h3 className="text-xs font-semibold text-[#0F172A]">
+                    Evidencia fotográfica
+                  </h3>
+                  <span className="text-[11px] text-[#64748B]">
                     JPG, PNG o WebP · Máx. 5 MB
                   </span>
                 </div>
 
                 {photoError && (
-                  <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px] font-medium text-red-700">
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-2.5 text-[11px] font-medium text-[#991B1B]"
+                  >
                     <AlertTriangle
                       size={14}
-                      className="mt-0.5 shrink-0 text-red-600"
+                      className="mt-0.5 shrink-0 text-[#B91C1C]"
+                      aria-hidden="true"
                     />
                     <span>{photoError}</span>
                   </div>
@@ -2156,7 +2246,7 @@ export const CitizenPortalPage = () => {
 
                 {photoPreviewUrl ? (
                   <div className="space-y-2">
-                    <div className="relative h-40 overflow-hidden rounded-lg border border-slate-300 bg-slate-900">
+                    <div className="relative h-40 overflow-hidden rounded-lg border border-[#CBD5E1] bg-[#081D30]">
                       <img
                         src={photoPreviewUrl}
                         alt="Vista previa de evidencia"
@@ -2166,18 +2256,18 @@ export const CitizenPortalPage = () => {
                         type="button"
                         onClick={handleRemovePhoto}
                         aria-label="Quitar fotografía"
-                        className="absolute right-2 top-2 rounded-full bg-red-600 p-1 text-white shadow hover:bg-red-700 cursor-pointer"
+                        className="absolute right-2 top-2 rounded-full bg-[#B91C1C] p-1 text-white transition-colors duration-150 hover:bg-[#991B1B] cursor-pointer"
                       >
-                        <X size={16} />
+                        <X size={15} aria-hidden="true" />
                       </button>
                     </div>
                     {photoFile && (
-                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-[#475569]">
                         <span className="truncate">{photoFile.name}</span>
                         <button
                           type="button"
                           onClick={handleRemovePhoto}
-                          className="shrink-0 font-bold text-red-600 hover:underline cursor-pointer"
+                          className="shrink-0 font-semibold text-[#B91C1C] hover:underline cursor-pointer"
                         >
                           Quitar foto
                         </button>
@@ -2185,10 +2275,28 @@ export const CitizenPortalPage = () => {
                     )}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-slate-300 bg-slate-50 p-3 text-center text-[11px] font-bold text-slate-700 transition hover:border-[#081D30]">
-                      <Camera size={20} className="text-[#081D30]" />
-                      Tomar Foto
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-center text-xs font-semibold text-[#0F172A] transition-[border-color,background-color] duration-150 hover:border-[#1E5678] hover:bg-white">
+                      <Image
+                        size={19}
+                        className="text-[#081D30]"
+                        aria-hidden="true"
+                      />
+                      <span>Subir de Galería</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={uploadPhoto}
+                        className="hidden"
+                      />
+                    </label>
+                    <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-center text-xs font-semibold text-[#0F172A] transition-[border-color,background-color] duration-150 hover:border-[#1E5678] hover:bg-white">
+                      <Camera
+                        size={19}
+                        className="text-[#081D30]"
+                        aria-hidden="true"
+                      />
+                      <span>Tomar Foto</span>
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
@@ -2197,26 +2305,27 @@ export const CitizenPortalPage = () => {
                         className="hidden"
                       />
                     </label>
-                    <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-slate-300 bg-slate-50 p-3 text-center text-[11px] font-bold text-slate-700 transition hover:border-[#081D30]">
-                      <Image size={20} className="text-[#081D30]" />
-                      Subir de Galería
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        onChange={uploadPhoto}
-                        className="hidden"
-                      />
-                    </label>
                   </div>
                 )}
               </section>
 
-              {/* Descripción adicional con límite de 300 caracteres */}
-              <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-                <label className="block text-[10px] font-bold uppercase text-slate-500">
-                  Descripción adicional
-                </label>
+              {/* Card 4: Descripción adicional */}
+              <section className="space-y-2 rounded-xl border border-[#D8E0E8] bg-white p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="report-description"
+                    className="text-xs font-semibold text-[#0F172A]"
+                  >
+                    Descripción adicional
+                  </label>
+                  <span className="text-[11px] text-[#64748B] tabular-nums">
+                    {MAX_DESCRIPTION_LENGTH - description.length} caracteres
+                    restantes
+                  </span>
+                </div>
                 <textarea
+                  id="report-description"
+                  name="description"
                   rows={3}
                   maxLength={MAX_DESCRIPTION_LENGTH}
                   value={description}
@@ -2225,21 +2334,17 @@ export const CitizenPortalPage = () => {
                       event.target.value.slice(0, MAX_DESCRIPTION_LENGTH),
                     )
                   }
-                  placeholder="Observaciones opcionales sobre el incidente vial..."
-                  className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs outline-none focus:ring-1 focus:ring-[#081D30]"
+                  placeholder="Observaciones opcionales sobre el incidente vial…"
+                  className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-xs leading-relaxed text-[#0F172A] placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:border-[#1E5678] focus:ring-2 focus:ring-[#1E5678]/20 focus:outline-none"
                 />
-                <p className="text-right text-[11px] text-slate-400">
-                  {MAX_DESCRIPTION_LENGTH - description.length} caracteres
-                  restantes
-                </p>
               </section>
 
               <button
                 type="submit"
                 disabled={isReportSubmitBlocked}
-                className="w-full rounded-xl bg-[#081D30] py-3.5 text-xs font-bold uppercase tracking-wider text-white shadow-md transition hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="w-full rounded-lg bg-[#081D30] py-3 text-xs sm:text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#102A43] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
-                Enviar Reporte Oficial
+                Enviar reporte oficial
               </button>
             </form>
           </main>
@@ -2249,66 +2354,44 @@ export const CitizenPortalPage = () => {
         {/* PANTALLA: MONITOR VIAL REAL (GEOLOCALIZACIÓN + LEAFLET MAP)       */}
         {/* ================================================================= */}
         {currentScreen === "monitor" && (
-          <main className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
+          <main className="flex-1 space-y-3.5 overflow-y-auto p-4 sm:p-5">
+            {/* Cabecera compacta con título y botón solo-ícono Actualizar */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <BackButton onClick={() => setCurrentScreen("home")} />
-                <div>
-                  <h2 className="text-sm sm:text-base font-extrabold uppercase tracking-wide text-slate-800">
-                    Monitor Vial Georreferenciado
-                  </h2>
-                  <p className="text-[11px] text-slate-500">
-                    Incidentes reales reportados cerca de tu ubicación
-                  </p>
-                </div>
+                <h2 className="truncate text-base font-semibold tracking-tight text-[#0F172A]">
+                  Monitor Vial
+                </h2>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={requestMonitorGeolocation}
-                  disabled={geoPermissionState === "locating"}
-                  className="flex items-center gap-1.5 rounded-lg bg-[#081D30] px-3 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
-                >
-                  {geoPermissionState === "locating" ? (
-                    <Loader2 size={14} className="animate-spin" />
-                  ) : (
-                    <Navigation size={14} />
-                  )}
-                  <span>
-                    {geoPermissionState === "locating"
-                      ? "Obteniendo GPS..."
-                      : "Usar mi ubicación GPS"}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => fetchNearbyReports()}
-                  disabled={isNearbyLoading}
-                  className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
-                  title="Actualizar incidentes cercanos"
-                >
-                  <RefreshCw
-                    size={14}
-                    className={isNearbyLoading ? "animate-spin" : ""}
-                  />
-                  <span>Actualizar</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => fetchNearbyReports()}
+                disabled={isNearbyLoading}
+                aria-label="Actualizar incidencias"
+                title="Actualizar incidencias"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#D8E0E8] bg-white text-[#475569] transition-[background-color,color,border-color,transform] duration-150 hover:border-[#1E5678] hover:bg-[#F8FAFC] hover:text-[#0F172A] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw
+                  size={16}
+                  className={isNearbyLoading ? "animate-spin" : ""}
+                  aria-hidden="true"
+                />
+              </button>
             </div>
 
             {/* Banner explicativo si el usuario no concedió permiso GPS o falló la señal */}
             {geoErrorMessage && (
-              <div className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-start gap-2.5">
+              <div className="flex flex-col gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3 text-xs text-[#92400E]">
+                <div className="flex items-start gap-2">
                   <AlertTriangle
-                    size={17}
-                    className="mt-0.5 shrink-0 text-amber-600"
+                    size={16}
+                    className="mt-0.5 shrink-0 text-[#92400E]"
+                    aria-hidden="true"
                   />
                   <div>
-                    <p className="font-bold">Aviso de geolocalización</p>
-                    <p className="mt-0.5 text-[11px] text-amber-800 leading-relaxed">
+                    <p className="font-semibold">Aviso de geolocalización</p>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-[#92400E]">
                       {geoErrorMessage}
                     </p>
                   </div>
@@ -2316,30 +2399,34 @@ export const CitizenPortalPage = () => {
                 <button
                   type="button"
                   onClick={requestMonitorGeolocation}
-                  className="shrink-0 rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                  className="self-start rounded-lg border border-[#FDE68A] bg-white px-3 py-1 text-[11px] font-semibold text-[#92400E] hover:bg-[#FFFBEB] cursor-pointer"
                 >
                   Reintentar GPS
                 </button>
               </div>
             )}
 
-            {/* Barra de Configuración del Monitor Vial (Zona de referencia, Radio, Categoría y Estado) */}
-            <section className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <label className="mb-1 block text-[10px] font-bold uppercase text-slate-500">
-                  Zona / Punto de referencia
+            {/* Barra de Filtros en Grilla 2x2 */}
+            <section className="grid grid-cols-2 gap-2.5 rounded-xl border border-[#D8E0E8] bg-white p-3">
+              <div className="min-w-0">
+                <label
+                  htmlFor="monitor-zone-select"
+                  className="mb-1 block text-[11px] font-medium text-[#475569]"
+                >
+                  Zona
                 </label>
                 <select
+                  id="monitor-zone-select"
                   value={
                     REFERENCE_ZONES.find(
                       (z) =>
                         Math.abs(z.lat - monitorLocation.lat) < 0.001 &&
-                        Math.abs(z.lng - monitorLocation.lng) < 0.001
+                        Math.abs(z.lng - monitorLocation.lng) < 0.001,
                     )?.label || "CUSTOM"
                   }
                   onChange={(e) => {
                     const zone = REFERENCE_ZONES.find(
-                      (z) => z.label === e.target.value
+                      (z) => z.label === e.target.value,
                     );
                     if (zone) {
                       setMonitorLocation({
@@ -2350,20 +2437,20 @@ export const CitizenPortalPage = () => {
                       });
                     }
                   }}
-                  className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-[#081D30]"
+                  className="w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] transition-[border-color,box-shadow] duration-150 focus:border-[#1E5678] focus:ring-2 focus:ring-[#1E5678]/20 focus:outline-none"
                 >
                   {monitorLocation.source === "gps" && (
-                    <option value="CUSTOM">📍 Mi ubicación GPS actual</option>
+                    <option value="CUSTOM">Mi ubicación GPS actual</option>
                   )}
                   {monitorLocation.source === "manual" &&
                     !REFERENCE_ZONES.some(
                       (z) =>
                         Math.abs(z.lat - monitorLocation.lat) < 0.001 &&
-                        Math.abs(z.lng - monitorLocation.lng) < 0.001
+                        Math.abs(z.lng - monitorLocation.lng) < 0.001,
                     ) && (
                       <option value="CUSTOM">
-                        📌 Punto elegido en el mapa ({monitorLocation.lat},{" "}
-                        {monitorLocation.lng})
+                        Punto en mapa ({monitorLocation.lat.toFixed(3)},{" "}
+                        {monitorLocation.lng.toFixed(3)})
                       </option>
                     )}
                   {REFERENCE_ZONES.map((zone) => (
@@ -2374,14 +2461,18 @@ export const CitizenPortalPage = () => {
                 </select>
               </div>
 
-              <div>
-                <label className="mb-1 block text-[10px] font-bold uppercase text-slate-500">
-                  Radio de búsqueda
+              <div className="min-w-0">
+                <label
+                  htmlFor="monitor-radius-select"
+                  className="mb-1 block text-[11px] font-medium text-[#475569]"
+                >
+                  Radio
                 </label>
                 <select
+                  id="monitor-radius-select"
                   value={radiusKm}
                   onChange={(e) => setRadiusKm(Number(e.target.value))}
-                  className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-[#081D30]"
+                  className="w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] transition-[border-color,box-shadow] duration-150 focus:border-[#1E5678] focus:ring-2 focus:ring-[#1E5678]/20 focus:outline-none"
                 >
                   {[1, 3, 5, 10, 25, 50].map((r) => (
                     <option key={r} value={r}>
@@ -2391,14 +2482,18 @@ export const CitizenPortalPage = () => {
                 </select>
               </div>
 
-              <div>
-                <label className="mb-1 block text-[10px] font-bold uppercase text-slate-500">
-                  Categoría de incidente
+              <div className="min-w-0">
+                <label
+                  htmlFor="monitor-category-select"
+                  className="mb-1 block text-[11px] font-medium text-[#475569]"
+                >
+                  Categoría
                 </label>
                 <select
+                  id="monitor-category-select"
                   value={monitorCategoryFilter}
                   onChange={(e) => setMonitorCategoryFilter(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-[#081D30]"
+                  className="w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] transition-[border-color,box-shadow] duration-150 focus:border-[#1E5678] focus:ring-2 focus:ring-[#1E5678]/20 focus:outline-none"
                 >
                   <option value="TODAS">Todas las categorías</option>
                   {categories.map((c) => (
@@ -2409,26 +2504,30 @@ export const CitizenPortalPage = () => {
                 </select>
               </div>
 
-              <div>
-                <label className="mb-1 block text-[10px] font-bold uppercase text-slate-500">
-                  Estado del reporte
+              <div className="min-w-0">
+                <label
+                  htmlFor="monitor-status-select"
+                  className="mb-1 block text-[11px] font-medium text-[#475569]"
+                >
+                  Estado
                 </label>
                 <select
+                  id="monitor-status-select"
                   value={monitorStatusFilter}
                   onChange={(e) => setMonitorStatusFilter(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-[#081D30]"
+                  className="w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] transition-[border-color,box-shadow] duration-150 focus:border-[#1E5678] focus:ring-2 focus:ring-[#1E5678]/20 focus:outline-none"
                 >
-                  <option value="ACTIVOS">Activos (En atención)</option>
+                  <option value="ACTIVOS">Activos</option>
                   <option value="TODOS">Todos los estados</option>
                   <option value="REGISTRADO">Registrado</option>
-                  <option value="EVALUACION">En Evaluación</option>
-                  <option value="REPARACION">En Reparación</option>
+                  <option value="EVALUACION">En evaluación</option>
+                  <option value="REPARACION">En reparación</option>
                   <option value="RESUELTO">Resuelto</option>
                 </select>
               </div>
             </section>
 
-            {/* Mapa Interactivo Leaflet + OpenStreetMap */}
+            {/* Mapa Interactivo Leaflet + Control GPS flotante integrado */}
             <RoadMonitorMap
               userLocation={monitorLocation}
               radiusKm={radiusKm}
@@ -2441,19 +2540,21 @@ export const CitizenPortalPage = () => {
                   label: `Punto seleccionado (${coords.lat}, ${coords.lng})`,
                 });
               }}
+              onRequestGeolocation={requestMonitorGeolocation}
+              isLocating={geoPermissionState === "locating"}
             />
 
             {/* Tarjeta de Detalle Rápido cuando se selecciona un marcador en el mapa */}
             {selectedMonitorIncident && (
-              <section className="rounded-xl border-2 border-[#081D30] bg-white p-4 shadow-md animate-in fade-in duration-150">
+              <section className="rounded-xl border border-[#081D30] bg-white p-4 animate-in fade-in">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-700">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded bg-[#F1F5F9] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#334155]">
                         {selectedMonitorIncident.ticketNumber}
                       </span>
                       <span
-                        className={`rounded border px-2 py-0.5 text-[10px] font-bold ${
+                        className={`rounded border px-2 py-0.5 text-[10px] font-semibold ${
                           (
                             INCIDENT_STATUS[selectedMonitorIncident.status] ||
                             INCIDENT_STATUS.REGISTRADO
@@ -2468,37 +2569,37 @@ export const CitizenPortalPage = () => {
                         }
                       </span>
                       {formatDistanceLabel(
-                        selectedMonitorIncident.distanceKm
+                        selectedMonitorIncident.distanceKm,
                       ) && (
-                        <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 border border-blue-200">
-                          📍{" "}
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] px-2 py-0.5 text-[10px] font-semibold text-[#075985] tabular-nums">
+                          <MapPin size={10} aria-hidden="true" />
                           {formatDistanceLabel(
-                            selectedMonitorIncident.distanceKm
+                            selectedMonitorIncident.distanceKm,
                           )}
                         </span>
                       )}
                     </div>
-                    <h3 className="mt-1.5 text-sm font-extrabold text-slate-900">
+                    <h3 className="mt-1.5 text-sm font-semibold text-[#0F172A]">
                       {selectedMonitorIncident.categoryName}
                     </h3>
                   </div>
                   <button
                     type="button"
                     onClick={() => setSelectedMonitorIncident(null)}
-                    className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                    className="rounded-lg p-1 text-[#64748B] transition-colors duration-150 hover:bg-[#F8FAFC] hover:text-[#0F172A] cursor-pointer"
                     aria-label="Cerrar selección"
                   >
-                    <X size={16} />
+                    <X size={16} aria-hidden="true" />
                   </button>
                 </div>
 
-                <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+                <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
                   {selectedMonitorIncident.description ||
                     "Incidente vial reportado en la vía pública."}
                 </p>
 
                 {selectedMonitorIncident.photoUrl && (
-                  <div className="mt-3 h-40 overflow-hidden rounded-lg border border-slate-200 bg-slate-900">
+                  <div className="mt-3 h-40 overflow-hidden rounded-lg border border-[#D8E0E8] bg-[#081D30]">
                     <img
                       src={selectedMonitorIncident.photoUrl}
                       alt="Evidencia del incidente vial"
@@ -2507,9 +2608,9 @@ export const CitizenPortalPage = () => {
                   </div>
                 )}
 
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#D8E0E8] pt-3 text-[11px] text-[#64748B]">
                   <div>
-                    <span className="font-semibold text-slate-700">
+                    <span className="font-semibold text-[#0F172A]">
                       {selectedMonitorIncident.address}
                     </span>{" "}
                     · {selectedMonitorIncident.district}
@@ -2524,9 +2625,9 @@ export const CitizenPortalPage = () => {
                   <button
                     type="button"
                     onClick={() => openReportDetail(selectedMonitorIncident)}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] transition-colors duration-150 hover:bg-[#F8FAFC] cursor-pointer"
                   >
-                    Ver trazabilidad completa
+                    Ver trazabilidad
                   </button>
 
                   {!selectedMonitorIncident.esMio && (
@@ -2538,11 +2639,11 @@ export const CitizenPortalPage = () => {
                       onClick={() =>
                         handleConfirmNearbyIncident(selectedMonitorIncident)
                       }
-                      className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
+                      className="flex items-center gap-1.5 rounded-lg bg-[#081D30] px-3 py-1.5 text-xs font-semibold text-white tabular-nums transition-[background-color,transform] duration-150 hover:bg-[#102A43] active:scale-[0.98] disabled:opacity-50 cursor-pointer"
                     >
-                      <ThumbsUp size={13} />
+                      <ThumbsUp size={13} aria-hidden="true" />
                       <span>
-                        Confirmar incidencia (
+                        Confirmar (
                         {selectedMonitorIncident.confirmaciones_count ?? 0})
                       </span>
                     </button>
@@ -2551,13 +2652,14 @@ export const CitizenPortalPage = () => {
               </section>
             )}
 
-            {/* retroalimentación al confirmar un incidente */}
+            {/* Retroalimentación al confirmar un incidente */}
             {confirmFeedback && (
               <div
+                role="status"
                 className={`rounded-xl border p-3 text-xs font-medium ${
                   confirmFeedback.type === "success"
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                    : "border-red-200 bg-red-50 text-red-700"
+                    ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
+                    : "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
                 }`}
               >
                 {confirmFeedback.message}
@@ -2565,47 +2667,57 @@ export const CitizenPortalPage = () => {
             )}
 
             {/* Lista de Reportes Cercanos Ordenados por Cercanía */}
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                Reportes Cercanos Ordenados por Distancia (
-                {filteredNearbyIncidents.length})
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold text-[#0F172A] tabular-nums">
+                Reportes cercanos ({filteredNearbyIncidents.length})
               </h3>
-              <span className="font-mono text-[11px] text-slate-500">
-                Ref: {monitorLocation.lat.toFixed(4)},{" "}
+              <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                {monitorLocation.lat.toFixed(4)},{" "}
                 {monitorLocation.lng.toFixed(4)}
               </span>
             </div>
 
             {isNearbyLoading ? (
-              <div className="py-10 text-center text-xs text-slate-500">
+              <div className="py-10 text-center text-xs text-[#475569]">
                 <Loader2
-                  size={22}
+                  size={20}
                   className="mx-auto mb-2 animate-spin text-[#081D30]"
+                  aria-hidden="true"
                 />
-                Buscando reportes viales dentro de {radiusKm} km...
+                Buscando reportes dentro de {radiusKm} km…
               </div>
             ) : nearbyError ? (
-              <div className="rounded-xl border border-red-200 bg-red-50 py-8 px-4 text-center space-y-2.5">
-                <AlertTriangle size={24} className="mx-auto text-red-600" />
-                <p className="text-xs font-bold text-red-800">{nearbyError}</p>
+              <div className="space-y-2.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-8 text-center">
+                <AlertTriangle
+                  size={22}
+                  className="mx-auto text-[#B91C1C]"
+                  aria-hidden="true"
+                />
+                <p className="text-xs font-semibold text-[#991B1B]">
+                  {nearbyError}
+                </p>
                 <button
                   type="button"
                   onClick={() => fetchNearbyReports()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#081D30] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#081D30] px-4 py-2 text-xs font-semibold text-white hover:bg-[#102A43] cursor-pointer"
                 >
-                  <RefreshCw size={13} />
+                  <RefreshCw size={13} aria-hidden="true" />
                   <span>Reintentar</span>
                 </button>
               </div>
             ) : filteredNearbyIncidents.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 bg-white py-10 px-4 text-center">
-                <MapPin size={28} className="mx-auto mb-2 text-slate-400" />
-                <p className="text-xs font-bold text-slate-700">
+              <div className="rounded-xl border border-[#D8E0E8] bg-white px-4 py-10 text-center">
+                <MapPin
+                  size={26}
+                  className="mx-auto mb-2 text-[#64748B]"
+                  aria-hidden="true"
+                />
+                <p className="text-xs font-semibold text-[#0F172A]">
                   No se encontraron reportes en un radio de {radiusKm} km
                 </p>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Puedes ampliar el radio de búsqueda a 25 km o 50 km, o elegir
-                  otra zona de referencia.
+                <p className="mt-1 text-[11px] text-[#64748B]">
+                  Puedes ampliar el radio de búsqueda o elegir otra zona de
+                  referencia.
                 </p>
               </div>
             ) : (
@@ -2621,43 +2733,43 @@ export const CitizenPortalPage = () => {
                     <article
                       key={incident.id}
                       onClick={() => setSelectedMonitorIncident(incident)}
-                      className={`flex flex-col justify-between rounded-xl border bg-white p-4 shadow-2xs transition cursor-pointer ${
+                      className={`flex flex-col justify-between rounded-xl border bg-white p-4 transition-[border-color,box-shadow] duration-150 cursor-pointer ${
                         isSelected
                           ? "border-[#081D30] ring-2 ring-[#081D30]/15"
-                          : "border-slate-200 hover:border-slate-300"
+                          : "border-[#D8E0E8] hover:border-[#1E5678]"
                       }`}
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5">
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600">
+                            <span className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#475569]">
                               {incident.ticketNumber}
                             </span>
                             {distLabel && (
-                              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">
+                              <span className="rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold text-[#065F46] tabular-nums">
                                 {distLabel}
                               </span>
                             )}
                           </div>
                           <span
-                            className={`shrink-0 rounded border px-2 py-0.5 text-[10px] font-bold ${status.badge}`}
+                            className={`shrink-0 rounded border px-2 py-0.5 text-[10px] font-semibold ${status.badge}`}
                           >
                             {status.label}
                           </span>
                         </div>
 
-                        <h4 className="mt-2 text-xs sm:text-sm font-bold text-slate-800">
+                        <h4 className="mt-2 text-sm font-semibold text-[#0F172A]">
                           {incident.categoryName}
                         </h4>
 
                         {incident.description && (
-                          <p className="mt-1 line-clamp-2 text-xs text-slate-600 leading-relaxed">
+                          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#475569]">
                             {incident.description}
                           </p>
                         )}
 
                         {incident.photoUrl && (
-                          <div className="mt-2.5 h-32 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                          <div className="mt-2.5 h-32 overflow-hidden rounded-lg border border-[#D8E0E8] bg-[#F8FAFC]">
                             <img
                               src={incident.photoUrl}
                               alt="Evidencia fotográfica del incidente"
@@ -2667,13 +2779,18 @@ export const CitizenPortalPage = () => {
                         )}
                       </div>
 
-                      <div className="mt-3 space-y-2 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate font-medium text-slate-700">
-                            📍 {incident.address} ({incident.district})
+                      <div className="mt-3 space-y-2 border-t border-[#D8E0E8] pt-2.5 text-[11px] text-[#64748B]">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <MapPin
+                            size={12}
+                            className="shrink-0 text-[#1E5678]"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate font-medium text-[#0F172A]">
+                            {incident.address} ({incident.district})
                           </span>
                         </div>
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <span>{formatDateShort(incident.createdAt)}</span>
                           <div className="flex items-center gap-2">
                             <button
@@ -2682,7 +2799,7 @@ export const CitizenPortalPage = () => {
                                 e.stopPropagation();
                                 openReportDetail(incident);
                               }}
-                              className="font-bold text-blue-600 hover:underline cursor-pointer"
+                              className="font-semibold text-[#1E5678] hover:text-[#16425E] hover:underline cursor-pointer"
                             >
                               Detalles
                             </button>
@@ -2694,9 +2811,9 @@ export const CitizenPortalPage = () => {
                                   e.stopPropagation();
                                   handleConfirmNearbyIncident(incident);
                                 }}
-                                className="inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 hover:bg-blue-100 cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-md border border-[#BAE6FD] bg-[#F0F9FF] px-2 py-0.5 text-[10px] font-semibold text-[#075985] tabular-nums transition-colors duration-150 hover:bg-[#E0F2FE] cursor-pointer"
                               >
-                                <ThumbsUp size={11} />
+                                <ThumbsUp size={11} aria-hidden="true" />
                                 <span>
                                   Confirmar ({incident.confirmaciones_count ?? 0})
                                 </span>
@@ -2719,63 +2836,63 @@ export const CitizenPortalPage = () => {
         {currentScreen === "history" && (
           <main className="flex-1 overflow-y-auto p-4 sm:p-5">
             <div className="mb-4 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex min-w-0 items-center gap-2">
                 <BackButton onClick={() => setCurrentScreen("home")} />
-                <h2 className="truncate text-sm sm:text-base font-bold uppercase tracking-wide text-slate-800">
-                  Mis Reportes Ciudadanos
+                <h2 className="truncate text-base font-semibold tracking-tight text-[#0F172A]">
+                  Mis reportes
                 </h2>
               </div>
-              <span className="shrink-0 rounded-full bg-slate-200 px-2.5 py-1 text-xs font-bold text-slate-700">
-                {citizenIncidents.length} reportes
+              <span className="shrink-0 rounded-full border border-[#D8E0E8] bg-white px-2.5 py-0.5 text-xs font-semibold text-[#475569] tabular-nums">
+                {citizenIncidents.length}
               </span>
             </div>
 
-            {/* Cinta compacta de estadísticas de participación ciudadana */}
-            <div className="mb-4 grid grid-cols-4 gap-2">
-              <div className="rounded-xl border border-slate-200 bg-white p-2 text-center shadow-2xs">
-                <span className="block text-[10px] font-semibold uppercase text-slate-500">
+            {/* Tira compacta unificada de resumen KPI */}
+            <div className="mb-4 grid grid-cols-4 divide-x divide-[#D8E0E8] rounded-xl border border-[#D8E0E8] bg-white py-2.5 text-center">
+              <div className="px-1">
+                <span className="block text-[10px] font-medium text-[#64748B]">
                   Total
                 </span>
-                <p className="mt-0.5 text-base sm:text-lg font-extrabold text-[#081D30]">
+                <p className="mt-0.5 text-sm font-bold text-[#081D30] tabular-nums">
                   {citizenStats.total}
                 </p>
-                <span className="block text-[9px] text-slate-400">Enviados</span>
               </div>
-              <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-2 text-center shadow-2xs">
-                <span className="block text-[10px] font-semibold uppercase text-amber-800">
-                  Eval.
+              <div className="px-1">
+                <span className="block text-[10px] font-medium text-[#64748B]">
+                  Evaluación
                 </span>
-                <p className="mt-0.5 text-base sm:text-lg font-extrabold text-amber-700">
+                <p className="mt-0.5 text-sm font-bold text-[#92400E] tabular-nums">
                   {citizenStats.enEvaluacion}
                 </p>
-                <span className="block text-[9px] text-amber-700/80">Revisión</span>
               </div>
-              <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-2 text-center shadow-2xs">
-                <span className="block text-[10px] font-semibold uppercase text-blue-800">
-                  Repar.
+              <div className="px-1">
+                <span className="block text-[10px] font-medium text-[#64748B]">
+                  Reparación
                 </span>
-                <p className="mt-0.5 text-base sm:text-lg font-extrabold text-blue-700">
+                <p className="mt-0.5 text-sm font-bold text-[#075985] tabular-nums">
                   {citizenStats.enReparacion}
                 </p>
-                <span className="block text-[9px] text-blue-700/80">Cuadrilla</span>
               </div>
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-2 text-center shadow-2xs">
-                <span className="block text-[10px] font-semibold uppercase text-emerald-800">
-                  Resuelt.
+              <div className="px-1">
+                <span className="block text-[10px] font-medium text-[#64748B]">
+                  Resueltos
                 </span>
-                <p className="mt-0.5 text-base sm:text-lg font-extrabold text-emerald-700">
+                <p className="mt-0.5 text-sm font-bold text-[#065F46] tabular-nums">
                   {citizenStats.resueltos}
                 </p>
-                <span className="block text-[9px] text-emerald-700/80">Concluido</span>
               </div>
             </div>
 
             {evidenceSuccessBanner && (
-              <div className="mb-3 flex items-start justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+              <div
+                role="status"
+                className="mb-3 flex items-start justify-between gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3 text-xs text-[#065F46]"
+              >
                 <div className="flex items-start gap-2">
                   <CheckCircle2
                     size={16}
-                    className="mt-0.5 shrink-0 text-emerald-600"
+                    className="mt-0.5 shrink-0 text-[#065F46]"
+                    aria-hidden="true"
                   />
                   <span className="font-semibold leading-snug">
                     {evidenceSuccessBanner.message}
@@ -2784,46 +2901,55 @@ export const CitizenPortalPage = () => {
                 <button
                   type="button"
                   onClick={() => setEvidenceSuccessBanner(null)}
-                  className="rounded p-0.5 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                  className="rounded p-0.5 text-[#065F46] hover:bg-[#D1FAE5] cursor-pointer"
                   aria-label="Cerrar confirmación"
                 >
-                  <X size={14} />
+                  <X size={14} aria-hidden="true" />
                 </button>
               </div>
             )}
 
             {isLoading ? (
-              <div className="py-12 text-center text-xs text-slate-500">
+              <div className="py-12 text-center text-xs text-[#475569]">
                 <Loader2
                   size={20}
                   className="mx-auto mb-2 animate-spin text-[#081D30]"
+                  aria-hidden="true"
                 />
-                Consultando historial de reportes...
+                Consultando historial de reportes…
               </div>
             ) : incidentsError ? (
-              <div className="rounded-xl border border-red-200 bg-red-50 py-10 px-4 text-center space-y-2.5">
-                <AlertTriangle size={26} className="mx-auto text-red-600" />
-                <p className="text-xs font-bold text-red-800">
+              <div className="space-y-2.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-10 text-center">
+                <AlertTriangle
+                  size={24}
+                  className="mx-auto text-[#B91C1C]"
+                  aria-hidden="true"
+                />
+                <p className="text-xs font-semibold text-[#991B1B]">
                   {incidentsError}
                 </p>
                 <button
                   type="button"
                   onClick={fetchIncidents}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#081D30] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#081D30] px-4 py-2 text-xs font-semibold text-white hover:bg-[#102A43] cursor-pointer"
                 >
-                  <RefreshCw size={13} />
+                  <RefreshCw size={13} aria-hidden="true" />
                   <span>Reintentar</span>
                 </button>
               </div>
             ) : citizenIncidents.length === 0 ? (
-              <div className="py-16 text-center text-slate-400">
-                <FileText size={36} className="mx-auto mb-2 opacity-40" />
-                <p className="text-xs font-semibold text-slate-600">
+              <div className="rounded-xl border border-[#D8E0E8] bg-white px-4 py-12 text-center">
+                <FileText
+                  size={30}
+                  className="mx-auto mb-2 text-[#64748B]"
+                  aria-hidden="true"
+                />
+                <p className="text-xs font-semibold text-[#0F172A]">
                   No tiene incidentes registrados en su historial.
                 </p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {citizenIncidents.map((item) => {
                   const status =
                     INCIDENT_STATUS[item.status] || INCIDENT_STATUS.REGISTRADO;
@@ -2833,51 +2959,47 @@ export const CitizenPortalPage = () => {
                     <article
                       key={item.id}
                       onClick={() => openReportDetail(item)}
-                      className="cursor-pointer rounded-xl border border-slate-200 bg-white p-4 shadow-2xs transition hover:border-blue-400 hover:shadow-sm"
+                      className="group cursor-pointer rounded-xl border border-[#D8E0E8] bg-white p-4 transition-[border-color,background-color] duration-150 hover:border-[#1E5678] hover:bg-[#F8FAFC]"
                     >
-                      <div className="mb-2 flex items-center justify-between">
-                        <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-600">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <span className="rounded bg-[#F1F5F9] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#475569]">
                           {item.ticketNumber}
                         </span>
-                        <span
-                          className={`rounded border px-2 py-0.5 text-[10px] font-bold ${status.badge}`}
-                        >
-                          {status.label}
-                        </span>
-                      </div>
-
-                      <div className="flex items-start gap-3">
-                        {hasPhoto && (
-                          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                            <img
-                              src={item.photoUrl}
-                              alt="Evidencia del reporte"
-                              className="h-full w-full object-cover"
-                            />
-                          </div>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs sm:text-sm font-bold text-slate-800">
-                            {item.categoryName}
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-slate-500">
-                            {item.address} · {item.district}
-                          </p>
-                          {item.description && (
-                            <p className="mt-1.5 line-clamp-2 text-xs text-slate-600">
-                              {item.description}
-                            </p>
-                          )}
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`rounded border px-2 py-0.5 text-[10px] font-semibold ${status.badge}`}
+                          >
+                            {status.label}
+                          </span>
+                          <ArrowUpRight
+                            size={15}
+                            className="shrink-0 text-[#64748B] transition-colors duration-150 group-hover:text-[#1E5678]"
+                            aria-hidden="true"
+                          />
                         </div>
                       </div>
 
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[10px] text-slate-500">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="truncate font-semibold text-slate-700">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[#0F172A]">
+                          {item.categoryName}
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#475569]">
+                          {item.address} · {item.district}
+                        </p>
+                        {item.description && (
+                          <p className="mt-1.5 line-clamp-2 text-xs text-[#475569]">
+                            {item.description}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#D8E0E8] pt-2.5 text-[11px] text-[#64748B]">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="truncate font-semibold text-[#0F172A]">
                             {item.entityName}
                           </span>
-                          <span className="shrink-0 flex items-center gap-1">
-                            <Clock size={12} />
+                          <span className="flex shrink-0 items-center gap-1">
+                            <Clock size={12} aria-hidden="true" />
                             {formatDateShort(item.createdAt)}
                           </span>
                         </div>
@@ -2889,9 +3011,9 @@ export const CitizenPortalPage = () => {
                               e.stopPropagation();
                               openEvidenceModal(item);
                             }}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100 transition cursor-pointer"
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2.5 py-1 text-[11px] font-semibold text-[#1E5678] transition-colors duration-150 hover:bg-[#E0F2FE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
                           >
-                            <Camera size={12} />
+                            <Camera size={12} aria-hidden="true" />
                             <span>
                               {hasPhoto ? "Actualizar foto" : "Adjuntar foto"}
                             </span>
@@ -2910,21 +3032,32 @@ export const CitizenPortalPage = () => {
         {/* MODAL DE CONFIRMACIÓN DE ENVÍO DE REPORTE                         */}
         {/* ================================================================= */}
         {showTransmitConfirm && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-            <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-2xl">
-              <h3 className="text-sm font-bold text-slate-800">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-send-title"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#081D30]/60 p-4 backdrop-blur-[2px] animate-in fade-in"
+          >
+            <div className="animate-modal-in w-full max-w-sm rounded-xl border border-[#D8E0E8] bg-white p-6 shadow-[var(--shadow-modal)]">
+              <h3
+                id="confirm-send-title"
+                className="text-sm font-semibold text-[#0F172A]"
+              >
                 Confirmar envío
               </h3>
-              <p className="mt-2 text-xs leading-relaxed text-slate-600">
+              <p className="mt-2 text-xs leading-relaxed text-[#475569]">
                 ¿Desea transmitir este reporte a{" "}
-                {assignedEntityLabel || "la entidad competente"}?
+                <strong className="font-semibold text-[#0F172A]">
+                  {assignedEntityLabel || "la entidad competente"}
+                </strong>
+                ?
               </p>
-              <div className="mt-5 grid grid-cols-2 gap-3">
+              <div className="mt-5 grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => setShowTransmitConfirm(false)}
                   disabled={isSubmitting}
-                  className="rounded-lg border border-slate-300 py-2.5 text-xs font-bold text-slate-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  className="rounded-lg border border-[#CBD5E1] bg-white py-2.5 text-xs font-semibold text-[#475569] transition-colors duration-150 hover:bg-[#F8FAFC] hover:text-[#0F172A] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   Revisar
                 </button>
@@ -2932,15 +3065,19 @@ export const CitizenPortalPage = () => {
                   type="button"
                   onClick={submitReport}
                   disabled={isSubmitting}
-                  className="flex items-center justify-center gap-1.5 rounded-lg bg-[#081D30] px-2 py-2.5 text-xs font-bold text-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 rounded-lg bg-[#081D30] px-2 py-2.5 text-xs font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#102A43] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {isSubmitting ? (
                     <>
-                      <Loader2 size={14} className="shrink-0 animate-spin" />
-                      <span>Procesando reporte...</span>
+                      <Loader2
+                        size={14}
+                        className="shrink-0 animate-spin"
+                        aria-hidden="true"
+                      />
+                      <span>Procesando reporte…</span>
                     </>
                   ) : (
-                    "Confirmar Envío"
+                    "Confirmar envío"
                   )}
                 </button>
               </div>
@@ -2952,24 +3089,35 @@ export const CitizenPortalPage = () => {
         {/* MODAL DE ÉXITO AL CREAR UN REPORTE                                */}
         {/* ================================================================= */}
         {successTicket && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-            <div className="w-full max-w-sm rounded-xl bg-white p-6 text-center shadow-2xl">
-              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-                <CheckCircle2 size={28} />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="success-ticket-title"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#081D30]/60 p-4 backdrop-blur-[2px] animate-in fade-in"
+          >
+            <div className="animate-modal-in w-full max-w-sm rounded-xl border border-[#D8E0E8] bg-white p-6 text-center shadow-[var(--shadow-modal)]">
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]">
+                <CheckCircle2 size={26} aria-hidden="true" />
               </div>
-              <h3 className="text-sm font-bold uppercase text-slate-800">
+              <h3
+                id="success-ticket-title"
+                className="text-base font-semibold text-[#0F172A]"
+              >
                 Reporte transmitido
               </h3>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-[#475569]">
                 El incidente fue ingresado al sistema de fiscalización y se ha
                 generado tu notificación de recepción.
               </p>
-              <div className="my-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-left font-mono text-xs">
+              <div className="my-4 rounded-lg border border-[#D8E0E8] bg-[#F8FAFC] p-3 text-left font-mono text-xs text-[#0F172A]">
                 <p>
                   Folio: <strong>{successTicket.ticketNumber}</strong>
                 </p>
-                <p className="mt-1">
-                  Entidad: <strong>{successTicket.entityName}</strong>
+                <p className="mt-1 font-sans">
+                  Entidad:{" "}
+                  <strong className="font-semibold">
+                    {successTicket.entityName}
+                  </strong>
                 </p>
               </div>
               <button
@@ -2978,7 +3126,7 @@ export const CitizenPortalPage = () => {
                   setSuccessTicket(null);
                   setCurrentScreen("history");
                 }}
-                className="w-full rounded-lg bg-[#081D30] py-2.5 text-xs font-bold uppercase text-white cursor-pointer"
+                className="w-full rounded-lg bg-[#081D30] py-2.5 text-xs font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#102A43] active:scale-[0.98] cursor-pointer"
               >
                 Ver en Mis Reportes
               </button>
@@ -2991,35 +3139,41 @@ export const CitizenPortalPage = () => {
         {/* ================================================================= */}
         {reportDetailModal && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs animate-in fade-in duration-150"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="report-detail-title"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#081D30]/60 p-4 backdrop-blur-[2px] animate-in fade-in"
             onClick={(e) => {
               if (e.target === e.currentTarget) setReportDetailModal(null);
             }}
           >
-            <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-200">
-              <div className="flex items-center justify-between bg-[#081D30] px-5 py-4 text-white">
+            <div className="animate-modal-in flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-[#D8E0E8] bg-white shadow-[var(--shadow-modal)]">
+              <div className="flex shrink-0 items-center justify-between bg-[#081D30] px-5 py-4 text-white">
                 <div>
-                  <span className="font-mono text-[11px] font-bold text-blue-300">
-                    {reportDetailModal.ticketNumber || "Detalle de Reporte"}
+                  <span className="font-mono text-[11px] font-semibold text-slate-300">
+                    {reportDetailModal.ticketNumber || "Detalle de reporte"}
                   </span>
-                  <h3 className="text-sm font-bold">
-                    {reportDetailModal.categoryName || "Incidente Vial"}
+                  <h3
+                    id="report-detail-title"
+                    className="text-sm font-semibold text-white"
+                  >
+                    {reportDetailModal.categoryName || "Incidente vial"}
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setReportDetailModal(null)}
-                  className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
+                  className="rounded-lg p-1.5 text-slate-300 transition-colors duration-150 hover:bg-[#102A43] hover:text-white cursor-pointer"
                   aria-label="Cerrar detalle"
                 >
-                  <X size={18} />
+                  <X size={18} aria-hidden="true" />
                 </button>
               </div>
 
-              <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+              <div className="modal-scroll flex-1 space-y-4 overflow-y-auto p-5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span
-                    className={`rounded border px-2.5 py-1 text-xs font-bold ${
+                    className={`rounded border px-2.5 py-1 text-xs font-semibold ${
                       (
                         INCIDENT_STATUS[reportDetailModal.status] ||
                         INCIDENT_STATUS.REGISTRADO
@@ -3034,41 +3188,41 @@ export const CitizenPortalPage = () => {
                       ).label
                     }
                   </span>
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-[11px] text-[#475569] tabular-nums">
                     Confirmaciones vecinales:{" "}
-                    <strong>
+                    <strong className="font-semibold text-[#0F172A]">
                       {reportDetailModal.confirmaciones_count ?? 0}
                     </strong>
                   </span>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1.5">
+                <div className="space-y-1.5 rounded-xl border border-[#D8E0E8] bg-[#F8FAFC] p-3.5">
                   <p>
-                    <span className="text-slate-400">Entidad asignada:</span>{" "}
-                    <strong className="text-slate-800">
+                    <span className="text-[#64748B]">Entidad asignada:</span>{" "}
+                    <strong className="font-semibold text-[#0F172A]">
                       {reportDetailModal.entityName}
                     </strong>
                   </p>
                   <p>
-                    <span className="text-slate-400">Ubicación:</span>{" "}
-                    <strong className="text-slate-800">
+                    <span className="text-[#64748B]">Ubicación:</span>{" "}
+                    <strong className="font-semibold text-[#0F172A]">
                       {reportDetailModal.address} ({reportDetailModal.district})
                     </strong>
                   </p>
                   <p>
-                    <span className="text-slate-400">Coordenadas:</span>{" "}
-                    <span className="font-mono text-slate-700">
+                    <span className="text-[#64748B]">Coordenadas:</span>{" "}
+                    <span className="font-mono text-[#0F172A] tabular-nums">
                       {reportDetailModal.lat}, {reportDetailModal.lng}
                     </span>
                   </p>
                   <p>
-                    <span className="text-slate-400">Descripción:</span>{" "}
-                    <span className="text-slate-700">
+                    <span className="text-[#64748B]">Descripción:</span>{" "}
+                    <span className="text-[#0F172A]">
                       {reportDetailModal.description || "Sin observaciones"}
                     </span>
                   </p>
                   {reportDetailModal.motivo_desestimacion && (
-                    <p className="text-rose-700 font-semibold">
+                    <p className="font-semibold text-[#B91C1C]">
                       Motivo de desestimación:{" "}
                       {reportDetailModal.motivo_desestimacion}
                     </p>
@@ -3077,7 +3231,7 @@ export const CitizenPortalPage = () => {
 
                 {isValidHttpsUrl(reportDetailModal.photoUrl) ? (
                   <div className="space-y-2">
-                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-900 h-44">
+                    <div className="h-44 overflow-hidden rounded-xl border border-[#D8E0E8] bg-[#081D30]">
                       <img
                         src={reportDetailModal.photoUrl}
                         alt="Evidencia del incidente"
@@ -3092,9 +3246,9 @@ export const CitizenPortalPage = () => {
                           <button
                             type="button"
                             onClick={() => openEvidenceModal(reportDetailModal)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100 transition cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-3 py-1.5 text-[11px] font-semibold text-[#1E5678] transition-colors duration-150 hover:bg-[#E0F2FE] cursor-pointer"
                           >
-                            <Camera size={13} />
+                            <Camera size={13} aria-hidden="true" />
                             <span>Actualizar foto</span>
                           </button>
                         </div>
@@ -3105,16 +3259,16 @@ export const CitizenPortalPage = () => {
                     (i) => i.id === reportDetailModal.id,
                   ) &&
                   canUpdateEvidenceStatus(reportDetailModal.status) && (
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3">
-                      <span className="text-[11px] text-slate-500">
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-3">
+                      <span className="text-[11px] text-[#475569]">
                         Este reporte aún no tiene fotografía adjunta.
                       </span>
                       <button
                         type="button"
                         onClick={() => openEvidenceModal(reportDetailModal)}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100 transition cursor-pointer"
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-3 py-1.5 text-[11px] font-semibold text-[#1E5678] transition-colors duration-150 hover:bg-[#E0F2FE] cursor-pointer"
                       >
-                        <Camera size={13} />
+                        <Camera size={13} aria-hidden="true" />
                         <span>Adjuntar foto</span>
                       </button>
                     </div>
@@ -3123,35 +3277,45 @@ export const CitizenPortalPage = () => {
 
                 {/* Línea de tiempo del historial de estados */}
                 <div>
-                  <h4 className="mb-2.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
-                    Historial Auditable de Estados
+                  <h4 className="mb-2.5 text-xs font-semibold text-[#0F172A]">
+                    Historial auditable de estados
                   </h4>
                   {isDetailLoading ? (
-                    <div className="py-4 text-center text-slate-400">
-                      <Loader2 size={16} className="mx-auto animate-spin" />
+                    <div className="py-4 text-center text-[#64748B]">
+                      <Loader2
+                        size={16}
+                        className="mx-auto animate-spin text-[#081D30]"
+                        aria-hidden="true"
+                      />
                     </div>
                   ) : Array.isArray(reportDetailModal.historial) &&
                     reportDetailModal.historial.length > 0 ? (
-                    <ol className="relative border-l-2 border-slate-200 ml-2 space-y-3 pl-4">
+                    <ol className="relative ml-2 space-y-3 border-l-2 border-[#D8E0E8] pl-4">
                       {reportDetailModal.historial.map((h) => {
                         const st =
                           INCIDENT_STATUS[h.estado_nuevo] ||
                           INCIDENT_STATUS.REGISTRADO;
+                        const dotColorClass = getHistoryDotClass(
+                          h.estado_nuevo,
+                        );
                         return (
                           <li key={h.id} className="relative">
-                            <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-blue-600 ring-4 ring-white" />
+                            <span
+                              className={`absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full ring-4 ring-white ${dotColorClass}`}
+                              aria-hidden="true"
+                            />
                             <div className="flex items-center justify-between gap-2">
                               <span
-                                className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${st.badge}`}
+                                className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${st.badge}`}
                               >
                                 {st.label}
                               </span>
-                              <span className="text-[10px] text-slate-400">
+                              <span className="text-[10px] text-[#64748B]">
                                 {formatDateShort(h.creado_en)}
                               </span>
                             </div>
                             {h.nota_observacion && (
-                              <p className="mt-1 text-[11px] text-slate-600">
+                              <p className="mt-1 text-[11px] text-[#475569]">
                                 {h.nota_observacion}
                               </p>
                             )}
@@ -3160,18 +3324,18 @@ export const CitizenPortalPage = () => {
                       })}
                     </ol>
                   ) : (
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-[#64748B]">
                       Reporte registrado en el sistema.
                     </p>
                   )}
                 </div>
               </div>
 
-              <div className="border-t border-slate-200 bg-slate-50 px-5 py-3 text-right">
+              <div className="border-t border-[#D8E0E8] bg-[#F8FAFC] px-5 py-3 text-right">
                 <button
                   type="button"
                   onClick={() => setReportDetailModal(null)}
-                  className="rounded-lg bg-[#081D30] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer"
+                  className="rounded-lg bg-[#081D30] px-4 py-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#102A43] cursor-pointer"
                 >
                   Cerrar
                 </button>
@@ -3185,18 +3349,24 @@ export const CitizenPortalPage = () => {
         {/* ================================================================= */}
         {evidenceEditIncident && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs animate-in fade-in duration-150"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="evidence-modal-title"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#081D30]/60 p-4 backdrop-blur-[2px] animate-in fade-in"
             onClick={(e) => {
               if (e.target === e.currentTarget) closeEvidenceModal();
             }}
           >
-            <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="animate-modal-in w-full max-w-md overflow-hidden rounded-xl border border-[#D8E0E8] bg-white shadow-[var(--shadow-modal)]">
               <div className="flex items-center justify-between bg-[#081D30] px-5 py-4 text-white">
                 <div>
-                  <span className="font-mono text-[11px] font-bold text-blue-300">
+                  <span className="font-mono text-[11px] font-semibold text-slate-300">
                     {evidenceEditIncident.ticketNumber}
                   </span>
-                  <h3 className="text-sm font-bold">
+                  <h3
+                    id="evidence-modal-title"
+                    className="text-sm font-semibold text-white"
+                  >
                     {isValidHttpsUrl(evidenceEditIncident.photoUrl)
                       ? "Actualizar evidencia fotográfica"
                       : "Adjuntar evidencia fotográfica"}
@@ -3206,25 +3376,29 @@ export const CitizenPortalPage = () => {
                   type="button"
                   onClick={closeEvidenceModal}
                   disabled={isUploadingEvidence}
-                  className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                  className="rounded-lg p-1.5 text-slate-300 transition-colors duration-150 hover:bg-[#102A43] hover:text-white disabled:opacity-40 cursor-pointer"
                   aria-label="Cerrar actualización de evidencia"
                 >
-                  <X size={18} />
+                  <X size={18} aria-hidden="true" />
                 </button>
               </div>
 
-              <div className="p-5 space-y-4 text-xs">
-                <p className="text-slate-600 leading-relaxed">
+              <div className="modal-scroll space-y-4 p-5 text-xs">
+                <p className="leading-relaxed text-[#475569]">
                   Adjunte una fotografía nítida de la incidencia vial. La nueva
                   evidencia será almacenada y re-evaluada automáticamente por el
                   sistema.
                 </p>
 
                 {evidenceError && (
-                  <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-[11px] font-medium text-red-700">
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-[11px] font-medium text-[#991B1B]"
+                  >
                     <AlertTriangle
                       size={14}
-                      className="mt-0.5 shrink-0 text-red-600"
+                      className="mt-0.5 shrink-0 text-[#B91C1C]"
+                      aria-hidden="true"
                     />
                     <span>{evidenceError}</span>
                   </div>
@@ -3232,7 +3406,7 @@ export const CitizenPortalPage = () => {
 
                 {evidencePreviewUrl ? (
                   <div className="space-y-2">
-                    <div className="relative h-44 overflow-hidden rounded-xl border border-slate-300 bg-slate-900">
+                    <div className="relative h-44 overflow-hidden rounded-xl border border-[#CBD5E1] bg-[#081D30]">
                       <img
                         src={evidencePreviewUrl}
                         alt="Vista previa de nueva evidencia"
@@ -3243,20 +3417,20 @@ export const CitizenPortalPage = () => {
                           type="button"
                           onClick={handleClearEvidenceFile}
                           aria-label="Quitar fotografía seleccionada"
-                          className="absolute right-2 top-2 rounded-full bg-red-600 p-1 text-white shadow hover:bg-red-700 cursor-pointer"
+                          className="absolute right-2 top-2 rounded-full bg-[#B91C1C] p-1 text-white transition-colors duration-150 hover:bg-[#991B1B] cursor-pointer"
                         >
-                          <X size={15} />
+                          <X size={15} aria-hidden="true" />
                         </button>
                       )}
                     </div>
                     {evidenceFile && (
-                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-[#475569]">
                         <span className="truncate">{evidenceFile.name}</span>
                         {!isUploadingEvidence && (
                           <button
                             type="button"
                             onClick={handleClearEvidenceFile}
-                            className="shrink-0 font-bold text-red-600 hover:underline cursor-pointer"
+                            className="shrink-0 font-semibold text-[#B91C1C] hover:underline cursor-pointer"
                           >
                             Cambiar foto
                           </button>
@@ -3266,10 +3440,28 @@ export const CitizenPortalPage = () => {
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    <div className="grid grid-cols-2 gap-2">
-                      <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-50 p-4 text-center text-[11px] font-bold text-slate-700 transition hover:border-[#081D30]">
-                        <Camera size={20} className="text-[#081D30]" />
-                        Tomar Foto
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3.5 text-center text-xs font-semibold text-[#0F172A] transition-[border-color,background-color] duration-150 hover:border-[#1E5678] hover:bg-white">
+                        <Image
+                          size={19}
+                          className="text-[#081D30]"
+                          aria-hidden="true"
+                        />
+                        <span>Subir de Galería</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={handleEvidenceFileSelect}
+                          className="hidden"
+                        />
+                      </label>
+                      <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3.5 text-center text-xs font-semibold text-[#0F172A] transition-[border-color,background-color] duration-150 hover:border-[#1E5678] hover:bg-white">
+                        <Camera
+                          size={19}
+                          className="text-[#081D30]"
+                          aria-hidden="true"
+                        />
+                        <span>Tomar Foto</span>
                         <input
                           type="file"
                           accept="image/jpeg,image/png,image/webp"
@@ -3278,29 +3470,19 @@ export const CitizenPortalPage = () => {
                           className="hidden"
                         />
                       </label>
-                      <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-50 p-4 text-center text-[11px] font-bold text-slate-700 transition hover:border-[#081D30]">
-                        <Image size={20} className="text-[#081D30]" />
-                        Subir de Galería
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          onChange={handleEvidenceFileSelect}
-                          className="hidden"
-                        />
-                      </label>
                     </div>
-                    <p className="text-center text-[10px] text-slate-400">
+                    <p className="text-center text-[11px] text-[#64748B]">
                       Formatos permitidos: JPG, PNG o WebP · Máximo 5 MB
                     </p>
                   </div>
                 )}
 
-                <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+                <div className="flex items-center justify-end gap-2 border-t border-[#D8E0E8] pt-3">
                   <button
                     type="button"
                     onClick={closeEvidenceModal}
                     disabled={isUploadingEvidence}
-                    className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                    className="rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-semibold text-[#475569] transition-colors duration-150 hover:bg-[#F8FAFC] hover:text-[#0F172A] disabled:opacity-50 cursor-pointer"
                   >
                     Cancelar
                   </button>
@@ -3308,12 +3490,16 @@ export const CitizenPortalPage = () => {
                     type="button"
                     onClick={handleSubmitEvidenceUpdate}
                     disabled={!evidenceFile || isUploadingEvidence}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#081D30] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#081D30] px-4 py-2 text-xs font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#102A43] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     {isUploadingEvidence ? (
                       <>
-                        <Loader2 size={14} className="animate-spin" />
-                        <span>Subiendo y analizando con IA...</span>
+                        <Loader2
+                          size={14}
+                          className="animate-spin"
+                          aria-hidden="true"
+                        />
+                        <span>Subiendo y analizando con IA…</span>
                       </>
                     ) : (
                       <span>Guardar y re-evaluar</span>

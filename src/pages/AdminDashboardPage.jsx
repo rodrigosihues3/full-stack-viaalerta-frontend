@@ -47,7 +47,6 @@ import {
   ChevronRight,
   FileText,
   ChevronDown,
-  Check,
   Eye,
   EyeOff,
 } from "lucide-react";
@@ -157,6 +156,58 @@ const NOTIFICATION_TEMPLATES = [
 ];
 
 const PAGE_SIZE = 9;
+
+const ViewModeToggle = ({ value, onChange }) => (
+  <div
+    role="group"
+    aria-label="Modo de visualización"
+    className="inline-flex items-center gap-0.5 rounded-lg border border-[#D8E0E8] bg-[#EEF2F6] p-0.5"
+  >
+    <div className="group/tip relative">
+      <button
+        type="button"
+        onClick={() => onChange("cards")}
+        aria-label="Vista en tarjetas"
+        aria-pressed={value === "cards"}
+        className={`flex h-8 w-8 items-center justify-center rounded-md transition-[background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer ${
+          value === "cards"
+            ? "bg-white text-[#081D30] ring-1 ring-[#D8E0E8]"
+            : "text-[#475569] hover:text-[#0F172A]"
+        }`}
+      >
+        <LayoutGrid size={15} aria-hidden="true" />
+      </button>
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 translate-y-1 whitespace-nowrap rounded-md bg-[#081D30] px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-[var(--shadow-popover)] transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover/tip:translate-y-0 group-hover/tip:opacity-100 group-focus-within/tip:translate-y-0 group-focus-within/tip:opacity-100"
+      >
+        Vista en tarjetas
+      </span>
+    </div>
+
+    <div className="group/tip relative">
+      <button
+        type="button"
+        onClick={() => onChange("table")}
+        aria-label="Vista en tabla"
+        aria-pressed={value === "table"}
+        className={`flex h-8 w-8 items-center justify-center rounded-md transition-[background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer ${
+          value === "table"
+            ? "bg-white text-[#081D30] ring-1 ring-[#D8E0E8]"
+            : "text-[#475569] hover:text-[#0F172A]"
+        }`}
+      >
+        <TableIcon size={15} aria-hidden="true" />
+      </button>
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 translate-y-1 whitespace-nowrap rounded-md bg-[#081D30] px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-[var(--shadow-popover)] transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover/tip:translate-y-0 group-hover/tip:opacity-100 group-focus-within/tip:translate-y-0 group-focus-within/tip:opacity-100"
+      >
+        Vista en tabla
+      </span>
+    </div>
+  </div>
+);
 
 export const AdminDashboardPage = () => {
   const { user, logout } = useAuth();
@@ -625,139 +676,120 @@ export const AdminDashboardPage = () => {
     setIsCreateOperatorOpen(false);
   };
 
-  // Determinación de borde superior cromático para Usuarios
-  const getUserTopBorder = (usr) => {
-    if (usr.rol === "OPERADOR_ENTIDAD") {
-      return "border-t-4 border-t-blue-500";
-    }
-    if (usr.rol === "SUPER_ADMIN") {
-      return "border-t-4 border-t-purple-600";
-    }
-    if (typeof usr.fiabilidad_pct !== "number") {
-      return "border-t-4 border-t-slate-300";
-    }
-    if (usr.fiabilidad_pct >= 80) return "border-t-4 border-t-emerald-500";
-    if (usr.fiabilidad_pct >= 50) return "border-t-4 border-t-amber-500";
-    return "border-t-4 border-t-red-500";
-  };
-
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col font-sans text-slate-800">
+    <div className="flex min-h-screen flex-col bg-[#EEF2F6] font-sans text-[#0F172A]">
       {/* Toast Flotante */}
       {toast && (
         <div
-          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-xl px-4 py-3 shadow-xl border text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 ${toast.type === "error"
-            ? "bg-red-900 text-red-100 border-red-700"
-            : "bg-slate-900 text-white border-slate-800"
-            }`}
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-xs font-semibold shadow-[var(--shadow-popover)] animate-in fade-in ${
+            toast.type === "error"
+              ? "border-[#991B1B] bg-[#991B1B] text-white"
+              : "border-[#081D30] bg-[#081D30] text-white"
+          }`}
         >
           {toast.type === "error" ? (
-            <AlertTriangle size={16} className="text-red-400 shrink-0" />
+            <AlertTriangle
+              size={15}
+              className="shrink-0 text-red-200"
+              aria-hidden="true"
+            />
           ) : (
-            <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
+            <CheckCircle2
+              size={15}
+              className="shrink-0 text-emerald-300"
+              aria-hidden="true"
+            />
           )}
           <span>{toast.msg}</span>
         </div>
       )}
 
       {/* ========================================================= */}
-      {/* 1. NAVBAR INSTITUCIONAL CON DROPDOWN DE PERFIL 2FA         */}
+      {/* 1. NAVBAR INSTITUCIONAL CON DROPDOWN DE PERFIL 2FA        */}
       {/* ========================================================= */}
-      <header className="bg-[#081D30] text-white border-b border-slate-800 shadow-md sticky top-0 z-40">
-        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between">
-          {/* Logotipo y Título Oficial */}
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
-              <ShieldCheck size={22} />
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#081D30] text-white">
+        <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6">
+          {/* Identidad Institucional Sobria */}
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-slate-200">
+              <ShieldCheck size={19} aria-hidden="true" />
             </span>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="text-sm sm:text-base font-bold tracking-tight text-white">
+                <h1 className="truncate text-sm font-semibold tracking-tight text-white sm:text-base">
                   Consola Central Metropolitana
                 </h1>
-                <span className="hidden sm:inline-flex rounded-full bg-blue-900/60 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-300 border border-blue-700/50">
-                  Superadmin
+                <span className="hidden rounded-md border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-200 sm:inline-flex">
+                  SUPERADMIN
                 </span>
               </div>
-              <p className="text-[11px] font-medium text-slate-300">
+              <p className="truncate text-[11px] text-slate-300">
                 Supervisión operativa y gobernanza institucional
               </p>
             </div>
           </div>
 
           {/* Cluster de Perfil con Dropdown y Estado 2FA */}
-          <div className="relative" ref={dropdownRef}>
-            {/* Disparador del Dropdown */}
+          <div className="relative shrink-0" ref={dropdownRef}>
             <button
               type="button"
               onClick={() => setIsDropdownOpen((prev) => !prev)}
-              className="flex items-center gap-2.5 rounded-xl p-1.5 hover:bg-slate-800/80 transition cursor-pointer focus:outline-hidden"
+              className="flex items-center gap-2.5 rounded-lg p-1.5 transition-colors duration-150 hover:bg-[#102A43] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
               aria-expanded={isDropdownOpen}
               aria-haspopup="true"
+              aria-label={`Menú de perfil de ${adminDisplayName}`}
             >
-              {/* Textos del Administrador */}
-              <div className="hidden sm:block text-right text-xs leading-tight">
-                <span className="block font-bold text-slate-100">
+              <div className="hidden text-right text-xs leading-tight sm:block">
+                <span className="block font-semibold text-white">
                   {adminDisplayName}
                 </span>
-                <span className="block text-[10px] text-slate-400 font-mono">
+                <span className="block text-[11px] text-slate-300">
                   {adminEmail}
                 </span>
               </div>
 
-              {/* Avatar Circular con Iniciales Reales y Semáforo 2FA */}
+              {/* Avatar Circular Neutro/Acero con Indicador Discreto 2FA */}
               <div
                 title={
                   user?.dos_pasos_activo
                     ? "2FA Activo: cuenta protegida"
-                    : "2FA Desactivado: cuenta vulnerable"
+                    : "2FA Inactivo"
                 }
-                className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-bold text-xs shadow-xs transition-colors ${user?.dos_pasos_activo
-                  ? "bg-emerald-600 text-white"
-                  : "bg-red-600 text-white"
-                  }`}
+                className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/20 bg-[#1E5678] text-xs font-semibold text-white"
               >
                 <span>{adminInitials}</span>
-
-                {/* Ícono de Estado 2FA */}
-                {user?.dos_pasos_activo ? (
-                  <span
-                    className="absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-700 text-white border-2 border-[#081D30]"
-                    title="2FA Activo: cuenta protegida"
-                  >
-                    <Check size={8} strokeWidth={3} />
-                  </span>
-                ) : (
-                  <span
-                    className="absolute -top-0.5 -right-0.5 flex h-3 w-3 rounded-full bg-red-400 border-2 border-[#081D30] animate-pulse"
-                    title="2FA Desactivado: cuenta vulnerable"
-                  />
-                )}
+                <span
+                  className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#081D30] ${
+                    user?.dos_pasos_activo ? "bg-emerald-400" : "bg-amber-400"
+                  }`}
+                  aria-hidden="true"
+                />
               </div>
 
               <ChevronDown
                 size={14}
-                className={`text-slate-400 transition-transform duration-200 ${isDropdownOpen ? "rotate-180" : ""
-                  }`}
+                className={`text-slate-300 transition-transform duration-150 ${
+                  isDropdownOpen ? "rotate-180" : ""
+                }`}
+                aria-hidden="true"
               />
             </button>
 
             {/* Menú Desplegable (Popover) */}
             {isDropdownOpen && (
-              <div className="absolute right-0 mt-2 w-64 rounded-xl border border-slate-200 bg-white shadow-xl z-50 text-slate-800 animate-popover overflow-hidden">
-                {/* Cabecera con datos del usuario y rol */}
-                <div className="border-b border-slate-100 bg-slate-50 px-4 py-3">
-                  <p className="text-xs font-bold text-slate-900 truncate">
+              <div className="animate-popover absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-xl border border-[#D8E0E8] bg-white text-[#0F172A] shadow-[var(--shadow-popover)]">
+                <div className="border-b border-[#D8E0E8] bg-[#F8FAFC] px-4 py-3">
+                  <p className="truncate text-xs font-semibold text-[#0F172A]">
                     {adminDisplayName}
                   </p>
-                  <p className="text-[11px] font-mono text-slate-500 truncate">
+                  <p className="truncate text-[11px] text-[#475569]">
                     {adminEmail}
                   </p>
                 </div>
 
-                {/* Acciones */}
-                <div className="p-1.5 space-y-0.5">
-                  {/* Ítem 1: Seguridad / 2FA */}
+                <div className="space-y-0.5 p-1.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -765,39 +797,47 @@ export const AdminDashboardPage = () => {
                       setSecurityModalForceSetup(false);
                       setIsSecurityModalOpen(true);
                     }}
-                    className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold text-[#0F172A] transition-colors duration-150 hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
                   >
                     <div className="flex items-center gap-2">
-                      <ShieldCheck size={16} className="text-slate-500" />
+                      <ShieldCheck
+                        size={15}
+                        className="text-[#475569]"
+                        aria-hidden="true"
+                      />
                       <span>Seguridad / 2FA</span>
                     </div>
                     {user?.dos_pasos_activo ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold text-[#065F46]">
+                        <span
+                          className="h-1.5 w-1.5 rounded-full bg-emerald-600"
+                          aria-hidden="true"
+                        />
                         Activo
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 px-2 py-0.5 text-[10px] font-bold text-red-700">
-                        <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-semibold text-[#92400E]">
+                        <span
+                          className="h-1.5 w-1.5 rounded-full bg-amber-600"
+                          aria-hidden="true"
+                        />
                         Inactivo
                       </span>
                     )}
                   </button>
 
-                  {/* Separador */}
-                  <div className="my-1 border-t border-slate-100" />
+                  <div className="my-1 border-t border-[#D8E0E8]" />
 
-                  {/* Ítem 2: Cerrar Sesión */}
                   <button
                     type="button"
                     onClick={() => {
                       setIsDropdownOpen(false);
                       logout();
                     }}
-                    className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 transition cursor-pointer"
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-[#B91C1C] transition-colors duration-150 hover:bg-[#FEF2F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B91C1C] cursor-pointer"
                   >
-                    <LogOut size={16} />
-                    <span>Cerrar Sesión</span>
+                    <LogOut size={15} aria-hidden="true" />
+                    <span>Cerrar sesión</span>
                   </button>
                 </div>
               </div>
@@ -807,21 +847,28 @@ export const AdminDashboardPage = () => {
       </header>
 
       {/* ========================================================= */}
-      {/* CUERPO PRINCIPAL ALINEADO AL PÍXEL                         */}
+      {/* CUERPO PRINCIPAL ALINEADO AL PÍXEL                        */}
       {/* ========================================================= */}
-      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-4 py-6 sm:px-6">
         {metricasError && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <div
+            role="alert"
+            className="flex flex-col justify-between gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-xs text-[#92400E] sm:flex-row sm:items-center"
+          >
             <div className="flex items-center gap-2">
-              <AlertTriangle size={15} className="shrink-0 text-amber-600" />
+              <AlertTriangle
+                size={15}
+                className="shrink-0 text-[#92400E]"
+                aria-hidden="true"
+              />
               <span>{metricasError}</span>
             </div>
             <button
               type="button"
               onClick={() => fetchAdminData()}
-              className="inline-flex items-center gap-1.5 self-end sm:self-auto rounded-lg border border-amber-300 bg-white px-3 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 self-end rounded-lg border border-[#FDE68A] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#92400E] transition-colors duration-150 hover:bg-[#FFFBEB] sm:self-auto cursor-pointer"
             >
-              <RefreshCw size={12} />
+              <RefreshCw size={12} aria-hidden="true" />
               <span>Reintentar</span>
             </button>
           </div>
@@ -832,98 +879,98 @@ export const AdminDashboardPage = () => {
         {/* ========================================================= */}
         <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {/* Card 1: Entidades Registradas */}
-          <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs transition hover:shadow-xs">
-            <div className="flex items-center justify-between text-slate-500 mb-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                Entidades Registradas
+          <article className="rounded-xl border border-[#D8E0E8] bg-white p-4">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-medium text-[#475569]">
+                Entidades registradas
               </span>
-              <span className="p-1.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-100">
-                <Building2 size={16} />
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#D8E0E8] bg-[#F8FAFC] text-[#081D30]">
+                <Building2 size={15} aria-hidden="true" />
               </span>
             </div>
-            <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+            <p className="text-2xl font-bold tracking-tight text-[#0F172A] tabular-nums sm:text-3xl">
               {kpiData.totalEntidades}
             </p>
-            <p className="mt-1 text-[11px] font-medium text-slate-500">
+            <p className="mt-1 truncate text-[11px] text-[#64748B]">
               Entidades públicas activas
             </p>
           </article>
 
-          {/* Card 2: Operadores Activos */}
-          <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs transition hover:shadow-xs">
-            <div className="flex items-center justify-between text-slate-500 mb-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                Operadores Técnicos
+          {/* Card 2: Operadores Técnicos */}
+          <article className="rounded-xl border border-[#D8E0E8] bg-white p-4">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-medium text-[#475569]">
+                Operadores técnicos
               </span>
-              <span className="p-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100">
-                <Users size={16} />
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#D8E0E8] bg-[#F8FAFC] text-[#081D30]">
+                <Users size={15} aria-hidden="true" />
               </span>
             </div>
-            <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+            <p className="text-2xl font-bold tracking-tight text-[#0F172A] tabular-nums sm:text-3xl">
               {kpiData.totalOperadores}
             </p>
-            <p className="mt-1 text-[11px] font-medium text-slate-500">
+            <p className="mt-1 truncate text-[11px] text-[#64748B]">
               Cuentas técnicas institucionales
             </p>
           </article>
 
           {/* Card 3: Padrón Ciudadano */}
-          <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs transition hover:shadow-xs">
-            <div className="flex items-center justify-between text-slate-500 mb-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                Padrón Ciudadano
+          <article className="rounded-xl border border-[#D8E0E8] bg-white p-4">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-medium text-[#475569]">
+                Padrón ciudadano
               </span>
-              <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-100">
-                <UserCheck size={16} />
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#D8E0E8] bg-[#F8FAFC] text-[#081D30]">
+                <UserCheck size={15} aria-hidden="true" />
               </span>
             </div>
-            <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+            <p className="text-2xl font-bold tracking-tight text-[#0F172A] tabular-nums sm:text-3xl">
               {kpiData.totalCiudadanos}
             </p>
-            <p className="mt-1 text-[11px] font-medium text-slate-500">
+            <p className="mt-1 truncate text-[11px] text-[#64748B]">
               Ciudadanos habilitados
             </p>
           </article>
 
           {/* Card 4: Fiabilidad Global */}
-          <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs transition hover:shadow-xs">
-            <div className="flex items-center justify-between text-slate-500 mb-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                Fiabilidad Global
+          <article className="rounded-xl border border-[#D8E0E8] bg-white p-4">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-medium text-[#475569]">
+                Fiabilidad global
               </span>
-              <span className="p-1.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-100">
-                <Activity size={16} />
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#D8E0E8] bg-[#F8FAFC] text-[#081D30]">
+                <Activity size={15} aria-hidden="true" />
               </span>
             </div>
             <div className="flex items-baseline gap-2">
-              <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+              <p className="text-2xl font-bold tracking-tight text-[#0F172A] tabular-nums sm:text-3xl">
                 {kpiData.fiabilidadGlobal !== null
                   ? `${kpiData.fiabilidadGlobal}%`
                   : "N/A"}
               </p>
               {kpiData.fiabilidadGlobal !== null ? (
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${
+                  className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
                     kpiData.fiabilidadGlobal >= 80
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
                       : kpiData.fiabilidadGlobal >= 50
-                        ? "bg-amber-50 text-amber-700 border-amber-200"
-                        : "bg-red-50 text-red-700 border-red-200"
+                        ? "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+                        : "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
                   }`}
                 >
                   {kpiData.fiabilidadGlobal >= 80
-                    ? "Salud Óptima"
+                    ? "Salud óptima"
                     : kpiData.fiabilidadGlobal >= 50
                       ? "Atención"
-                      : "En Riesgo"}
+                      : "En riesgo"}
                 </span>
               ) : (
-                <span className="rounded-full px-2 py-0.5 text-[10px] font-bold border bg-slate-100 text-slate-600 border-slate-200">
+                <span className="rounded-md border border-[#CBD5E1] bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold text-[#334155]">
                   Sin datos
                 </span>
               )}
             </div>
-            <p className="mt-1 text-[11px] font-medium text-slate-500">
+            <p className="mt-1 truncate text-[11px] text-[#64748B]">
               Precisión de reportes vs. fiscalización
             </p>
           </article>
@@ -932,52 +979,80 @@ export const AdminDashboardPage = () => {
         {/* ========================================================= */}
         {/* PESTAÑAS DE NAVEGACIÓN (3 PESTAÑAS INDEPENDIENTES)        */}
         {/* ========================================================= */}
-        <section className="rounded-2xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
-          <nav className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 bg-slate-50/70 px-4 pt-2">
+        <section className="rounded-xl border border-[#D8E0E8] bg-white">
+          <nav
+            role="tablist"
+            aria-label="Secciones administrativas"
+            className="flex items-center gap-1 overflow-x-auto overflow-y-hidden rounded-t-xl border-b border-[#D8E0E8] bg-[#F8FAFC] px-4 pt-2"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === "entidades"}
               onClick={() => handleTabChange("entidades")}
-              className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition cursor-pointer ${
+              className={`flex shrink-0 items-center gap-2 rounded-t-lg border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1E5678] sm:text-sm cursor-pointer ${
                 activeTab === "entidades"
-                  ? "border-[#081D30] text-[#081D30] bg-white rounded-t-lg -mb-[1px]"
-                  : "border-transparent text-slate-500 hover:text-slate-800"
+                  ? "border-[#081D30] bg-white text-[#081D30]"
+                  : "border-transparent text-[#475569] hover:text-[#0F172A]"
               }`}
             >
-              <Building2 size={16} />
+              <Building2 size={15} aria-hidden="true" />
               <span>Directorio de Entidades Públicas</span>
-              <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums ${
+                  activeTab === "entidades"
+                    ? "bg-[#081D30] text-white"
+                    : "bg-[#E2E8F0] text-[#334155]"
+                }`}
+              >
                 {entities.length}
               </span>
             </button>
 
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === "operadores"}
               onClick={() => handleTabChange("operadores")}
-              className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition cursor-pointer ${
+              className={`flex shrink-0 items-center gap-2 rounded-t-lg border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1E5678] sm:text-sm cursor-pointer ${
                 activeTab === "operadores"
-                  ? "border-[#081D30] text-[#081D30] bg-white rounded-t-lg -mb-[1px]"
-                  : "border-transparent text-slate-500 hover:text-slate-800"
+                  ? "border-[#081D30] bg-white text-[#081D30]"
+                  : "border-transparent text-[#475569] hover:text-[#0F172A]"
               }`}
             >
-              <Users size={16} />
+              <Users size={15} aria-hidden="true" />
               <span>Cuentas de Entidades</span>
-              <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums ${
+                  activeTab === "operadores"
+                    ? "bg-[#081D30] text-white"
+                    : "bg-[#E2E8F0] text-[#334155]"
+                }`}
+              >
                 {operatorUsers.length}
               </span>
             </button>
 
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === "ciudadanos"}
               onClick={() => handleTabChange("ciudadanos")}
-              className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition cursor-pointer ${
+              className={`flex shrink-0 items-center gap-2 rounded-t-lg border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1E5678] sm:text-sm cursor-pointer ${
                 activeTab === "ciudadanos"
-                  ? "border-[#081D30] text-[#081D30] bg-white rounded-t-lg -mb-[1px]"
-                  : "border-transparent text-slate-500 hover:text-slate-800"
+                  ? "border-[#081D30] bg-white text-[#081D30]"
+                  : "border-transparent text-[#475569] hover:text-[#0F172A]"
               }`}
             >
-              <UserCheck size={16} />
+              <UserCheck size={15} aria-hidden="true" />
               <span>Padrón Ciudadano</span>
-              <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums ${
+                  activeTab === "ciudadanos"
+                    ? "bg-[#081D30] text-white"
+                    : "bg-[#E2E8F0] text-[#334155]"
+                }`}
+              >
                 {citizenUsers.length}
               </span>
             </button>
@@ -989,13 +1064,13 @@ export const AdminDashboardPage = () => {
             {/* ===================================================== */}
             {activeTab === "entidades" && (
               <div className="space-y-4">
-                {/* Barra de Filtros y Acciones */}
-                <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-                  {/* Buscador reactivo por nombre o RUC */}
+                {/* Fila 2 (Toolbar): 1. Buscador -> 2. Filtro -> 3. Toggle vista -> 4. CTA Navy */}
+                <div className="flex flex-col items-stretch justify-between gap-2.5 lg:flex-row lg:items-center">
                   <div className="relative flex-1">
                     <Search
                       size={15}
-                      className="absolute left-3 top-2.5 text-slate-400"
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]"
+                      aria-hidden="true"
                     />
                     <input
                       type="text"
@@ -1004,64 +1079,47 @@ export const AdminDashboardPage = () => {
                         setQueryEntities(e.target.value);
                         setPageEntities(1);
                       }}
-                      placeholder="Buscar entidad por razón social, sigla, RUC o competencia..."
-                      className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
+                      aria-label="Buscar entidad pública"
+                      placeholder="Buscar entidad por razón social, sigla, RUC o competencia…"
+                      className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white pl-9 pr-3 text-xs text-[#0F172A] placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:border-[#1E5678] focus:ring-2 focus:ring-[#1E5678]/20 focus:outline-none"
                     />
                   </div>
 
-                  {/* Filtro por tipo y conmutador Cards/Tabla */}
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs text-slate-600">
-                      <Filter size={14} className="text-slate-400" />
+                    <div className="flex h-9 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs text-[#475569] transition-[border-color,box-shadow] duration-150 focus-within:border-[#1E5678] focus-within:ring-2 focus-within:ring-[#1E5678]/20">
+                      <Filter
+                        size={14}
+                        className="shrink-0 text-[#64748B]"
+                        aria-hidden="true"
+                      />
                       <select
                         value={filterEntityType}
                         onChange={(e) => {
                           setFilterEntityType(e.target.value);
                           setPageEntities(1);
                         }}
-                        className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
+                        aria-label="Filtrar por tipo de entidad"
+                        className="bg-transparent text-xs font-medium text-[#0F172A] focus:outline-none cursor-pointer"
                       >
                         <option value="TODAS">Todas las Entidades</option>
                         <option value="MUNICIPALIDAD">Municipalidades</option>
-                        <option value="EMPRESA_ESTATAL">Empresas Estatales</option>
+                        <option value="EMPRESA_ESTATAL">
+                          Empresas Estatales
+                        </option>
                       </select>
                     </div>
 
-                    {/* Toggle Cards / Tabla */}
-                    <div className="flex items-center rounded-xl border border-slate-300 bg-slate-100 p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setViewEntities("cards")}
-                        className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${viewEntities === "cards"
-                          ? "bg-white text-slate-900 shadow-2xs"
-                          : "text-slate-500 hover:text-slate-800"
-                          }`}
-                        title="Vista en Tarjetas"
-                      >
-                        <LayoutGrid size={14} />
-                        <span>Cards</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setViewEntities("table")}
-                        className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${viewEntities === "table"
-                          ? "bg-white text-slate-900 shadow-2xs"
-                          : "text-slate-500 hover:text-slate-800"
-                          }`}
-                        title="Vista en Tabla"
-                      >
-                        <TableIcon size={14} />
-                        <span>Tabla</span>
-                      </button>
-                    </div>
+                    <ViewModeToggle
+                      value={viewEntities}
+                      onChange={setViewEntities}
+                    />
 
-                    {/* Botón Primario Registrar Entidad */}
                     <button
                       type="button"
                       onClick={handleOpenCreateEntity}
-                      className="flex items-center gap-1.5 rounded-xl bg-[#081D30] px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-slate-800 active:scale-[0.98] transition cursor-pointer"
+                      className="flex h-9 items-center gap-1.5 rounded-lg bg-[#081D30] px-3.5 text-xs font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#102A43] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] focus-visible:ring-offset-2 cursor-pointer"
                     >
-                      <Plus size={15} />
+                      <Plus size={15} aria-hidden="true" />
                       <span>Registrar Entidad Pública</span>
                     </button>
                   </div>
@@ -1069,17 +1127,21 @@ export const AdminDashboardPage = () => {
 
                 {/* Banner de error al cargar entidades */}
                 {entitiesError && (
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">
+                  <div
+                    role="alert"
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-xs text-[#991B1B] sm:flex-row sm:items-center"
+                  >
                     <div className="flex items-start gap-2.5">
                       <AlertTriangle
                         size={16}
-                        className="mt-0.5 shrink-0 text-red-600"
+                        className="mt-0.5 shrink-0 text-[#B91C1C]"
+                        aria-hidden="true"
                       />
                       <div>
-                        <p className="font-bold">
+                        <p className="font-semibold">
                           Error al cargar entidades públicas
                         </p>
-                        <p className="mt-0.5 text-[11px] text-red-700">
+                        <p className="mt-0.5 text-[11px] text-[#991B1B]">
                           {entitiesError}
                         </p>
                       </div>
@@ -1087,21 +1149,25 @@ export const AdminDashboardPage = () => {
                     <button
                       type="button"
                       onClick={() => fetchAdminData()}
-                      className="inline-flex shrink-0 items-center gap-1.5 self-end sm:self-auto rounded-lg bg-[#081D30] px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800 transition cursor-pointer"
+                      className="inline-flex shrink-0 items-center gap-1.5 self-end rounded-lg bg-[#081D30] px-3.5 py-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#102A43] sm:self-auto cursor-pointer"
                     >
-                      <RefreshCw size={13} />
+                      <RefreshCw size={13} aria-hidden="true" />
                       <span>Reintentar</span>
                     </button>
                   </div>
                 )}
 
-                {/* Vista Cards / Grid de Entidades (Borde Superior Cromático) */}
+                {/* Vista Cards / Grid 3x3 de Entidades */}
                 {viewEntities === "cards" ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                     {isLoading ? (
-                      <div className="col-span-full py-12 text-center text-slate-500">
-                        <Loader2 size={24} className="mx-auto mb-2 animate-spin text-[#081D30]" />
-                        Sincronizando entidades metropolitanas...
+                      <div className="col-span-full py-12 text-center text-xs text-[#475569]">
+                        <Loader2
+                          size={22}
+                          className="mx-auto mb-2 animate-spin text-[#081D30]"
+                          aria-hidden="true"
+                        />
+                        Sincronizando entidades metropolitanas…
                       </div>
                     ) : paginatedEntities.length ? (
                       paginatedEntities.map((ent) => {
@@ -1112,76 +1178,93 @@ export const AdminDashboardPage = () => {
                         return (
                           <article
                             key={ent.id}
-                            className={`flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-2xs transition hover:shadow-sm ${isMuni
-                              ? "border-t-4 border-t-amber-500"
-                              : "border-t-4 border-t-sky-500"
-                              }`}
+                            className="flex flex-col justify-between rounded-xl border border-[#D8E0E8] bg-white p-4 transition-colors duration-150 hover:border-[#1E5678]"
                           >
                             <div className="space-y-3">
                               {/* Header Card */}
                               <div className="flex items-start justify-between gap-2">
-                                <div className="flex flex-col">
-                                  <div className="flex items-center gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
                                     <span
-                                      className={`rounded-md px-2 py-0.5 text-[11px] font-mono font-bold border ${isMuni
-                                        ? "bg-amber-50 text-amber-800 border-amber-200"
-                                        : "bg-sky-50 text-sky-800 border-sky-200"
-                                        }`}
+                                      className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                                        isMuni
+                                          ? "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+                                          : "border-[#BAE6FD] bg-[#F0F9FF] text-[#075985]"
+                                      }`}
                                     >
                                       {ent.sigla || "ENT"}
                                     </span>
                                     <span
-                                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold border ${isMuni
-                                        ? "bg-amber-50/70 text-amber-700 border-amber-200/60"
-                                        : "bg-sky-50/70 text-sky-700 border-sky-200/60"
-                                        }`}
+                                      className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                                        isMuni
+                                          ? "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+                                          : "border-[#BAE6FD] bg-[#F0F9FF] text-[#075985]"
+                                      }`}
                                     >
-                                      {isMuni ? "Municipalidad" : "Empresa Estatal"}
+                                      {isMuni
+                                        ? "Municipalidad"
+                                        : "Empresa Estatal"}
                                     </span>
                                   </div>
-                                  <h3 className="mt-1.5 text-xs font-bold text-slate-900 leading-snug line-clamp-2">
-                                    {ent.nombre_oficial || ent.nombre || "Sin denominación"}
+                                  <h3 className="mt-1.5 line-clamp-2 text-xs font-semibold leading-snug text-[#0F172A]">
+                                    {ent.nombre_oficial ||
+                                      ent.nombre ||
+                                      "Sin denominación"}
                                   </h3>
                                 </div>
 
                                 {/* Estado Activa / Inactiva */}
                                 <span
-                                  className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold border ${ent.activa
-                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                    : "bg-slate-100 text-slate-600 border-slate-300"
-                                    }`}
+                                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                    ent.activa
+                                      ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
+                                      : "border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]"
+                                  }`}
                                 >
                                   <span
-                                    className={`h-1.5 w-1.5 rounded-full ${ent.activa ? "bg-emerald-500" : "bg-slate-400"
-                                      }`}
+                                    className={`h-1.5 w-1.5 rounded-full ${
+                                      ent.activa
+                                        ? "bg-emerald-600"
+                                        : "bg-[#64748B]"
+                                    }`}
+                                    aria-hidden="true"
                                   />
                                   {ent.activa ? "Activa" : "Inactiva"}
                                 </span>
                               </div>
 
                               {/* Datos Institucionales */}
-                              <div className="space-y-1.5 text-xs text-slate-600">
-                                <div className="flex items-center gap-1.5 font-mono text-[11px] text-slate-500">
-                                  <span className="font-semibold text-slate-700">RUC:</span>
-                                  <span>{ent.ruc || "No registrado"}</span>
+                              <div className="space-y-1.5 text-xs text-[#475569]">
+                                <div className="flex items-center gap-1.5 text-[11px]">
+                                  <span className="font-medium text-[#64748B]">
+                                    RUC:
+                                  </span>
+                                  <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
+                                    {ent.ruc || "No registrado"}
+                                  </span>
                                 </div>
 
-                                <div className="flex items-start gap-1.5 text-[11px] text-slate-600">
-                                  <MapPin size={13} className="shrink-0 text-slate-400 mt-0.5" />
+                                <div className="flex items-start gap-1.5 text-[11px] text-[#475569]">
+                                  <MapPin
+                                    size={13}
+                                    className="mt-0.5 shrink-0 text-[#64748B]"
+                                    aria-hidden="true"
+                                  />
                                   <span className="line-clamp-2">
-                                    {ent.jurisdiccion || "Sin jurisdicción asignada"}
+                                    {ent.jurisdiccion ||
+                                      "Sin jurisdicción asignada"}
                                   </span>
                                 </div>
 
                                 {/* Coordenadas si existen */}
                                 {ent.latitud !== null &&
                                   ent.longitud !== null && (
-                                    <div className="flex items-center gap-1.5 font-mono text-[10px] text-slate-600 bg-slate-100/90 px-2 py-1 rounded-md border border-slate-200">
-                                      <span className="font-bold text-slate-700">
+                                    <div className="flex items-center gap-1.5 rounded-lg border border-[#D8E0E8] bg-[#F8FAFC] px-2 py-1 text-[10px] text-[#475569]">
+                                      <span className="font-semibold text-[#0F172A]">
                                         Coord:
                                       </span>
-                                      <span>
-                                        Lat: {ent.latitud}, Lng: {ent.longitud}
+                                      <span className="font-mono tabular-nums">
+                                        {ent.latitud}, {ent.longitud}
                                       </span>
                                     </div>
                                   )}
@@ -1193,7 +1276,7 @@ export const AdminDashboardPage = () => {
                                       {ent.distritos_cobertura.map((dist) => (
                                         <span
                                           key={dist}
-                                          className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
+                                          className="rounded-md border border-[#D8E0E8] bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] font-medium text-[#475569]"
                                         >
                                           {dist}
                                         </span>
@@ -1202,77 +1285,104 @@ export const AdminDashboardPage = () => {
                                   )}
                               </div>
 
-                              {/* Contacto */}
-                              <div className="rounded-lg bg-slate-50 p-2 text-[11px] text-slate-600 space-y-1 font-mono border border-slate-100">
+                              {/* Contacto (font-sans) */}
+                              <div className="space-y-1 rounded-lg border border-[#D8E0E8] bg-[#F8FAFC] p-2.5 text-[11px] text-[#475569]">
                                 <div className="flex items-center gap-1.5 truncate">
-                                  <Mail size={12} className="text-slate-400 shrink-0" />
+                                  <Mail
+                                    size={12}
+                                    className="shrink-0 text-[#64748B]"
+                                    aria-hidden="true"
+                                  />
                                   <span className="truncate">
-                                    {ent.email_despacho || ent.email_contacto || ent.email || "No asignado"}
+                                    {ent.email_despacho ||
+                                      ent.email_contacto ||
+                                      ent.email ||
+                                      "No asignado"}
                                   </span>
                                 </div>
                                 <div className="flex items-center gap-1.5">
-                                  <Phone size={12} className="text-slate-400 shrink-0" />
-                                  <span>
-                                    {ent.telefono || ent.central_telefonica || "No registrado"}
+                                  <Phone
+                                    size={12}
+                                    className="shrink-0 text-[#64748B]"
+                                    aria-hidden="true"
+                                  />
+                                  <span className="tabular-nums">
+                                    {ent.telefono ||
+                                      ent.central_telefonica ||
+                                      "No registrado"}
                                   </span>
                                 </div>
                               </div>
                             </div>
 
                             {/* Acciones Rápidas */}
-                            <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                            <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#D8E0E8] pt-3">
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditEntity(ent)}
-                                className="flex-1 flex items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0F172A] transition-colors duration-150 hover:border-[#1E5678] hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
                               >
-                                <Pencil size={13} />
+                                <Pencil size={13} aria-hidden="true" />
                                 <span>Editar</span>
                               </button>
 
                               <button
                                 type="button"
                                 onClick={() => handleToggleEntityStatus(ent)}
-                                className={`flex-1 flex items-center justify-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${ent.activa
-                                  ? "border-red-200 text-red-700 bg-red-50/50 hover:bg-red-50"
-                                  : "border-emerald-200 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-50"
-                                  }`}
+                                className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 cursor-pointer ${
+                                  ent.activa
+                                    ? "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] hover:bg-red-100/70 focus-visible:ring-[#B91C1C]"
+                                    : "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46] hover:bg-emerald-100/70 focus-visible:ring-emerald-700"
+                                }`}
                               >
-                                <Power size={13} />
-                                <span>{ent.activa ? "Desactivar" : "Habilitar"}</span>
+                                <Power size={13} aria-hidden="true" />
+                                <span>
+                                  {ent.activa ? "Desactivar" : "Habilitar"}
+                                </span>
                               </button>
                             </div>
                           </article>
                         );
                       })
                     ) : (
-                      <div className="col-span-full py-12 text-center text-slate-400">
-                        <FileText size={28} className="mx-auto mb-2 text-slate-300" />
+                      <div className="col-span-full py-12 text-center text-xs text-[#64748B]">
+                        <FileText
+                          size={26}
+                          className="mx-auto mb-2 text-[#64748B]"
+                          aria-hidden="true"
+                        />
                         No se encontraron entidades públicas adscritas.
                       </div>
                     )}
                   </div>
                 ) : (
                   /* Vista Tabla de Entidades */
-                  <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <div className="overflow-x-auto rounded-xl border border-[#D8E0E8]">
                     <table className="w-full min-w-[800px] text-left text-xs">
-                      <thead className="border-b border-slate-200 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 font-bold">
+                      <thead className="border-b border-[#D8E0E8] bg-[#F8FAFC] text-[11px] font-semibold text-[#475569]">
                         <tr>
                           <th className="px-4 py-3">RUC</th>
                           <th className="px-4 py-3">Entidad / Sigla</th>
-                          <th className="px-4 py-3">Tipo Institucional</th>
+                          <th className="px-4 py-3">Tipo institucional</th>
                           <th className="px-4 py-3">Jurisdicción / Despacho</th>
                           <th className="px-4 py-3">Contacto</th>
                           <th className="px-4 py-3">Estado</th>
                           <th className="px-4 py-3 text-right">Acciones</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 bg-white">
+                      <tbody className="divide-y divide-[#D8E0E8] bg-white">
                         {isLoading ? (
                           <tr>
-                            <td colSpan={7} className="py-12 text-center text-slate-500">
-                              <Loader2 size={24} className="mx-auto mb-2 animate-spin text-[#081D30]" />
-                              Cargando registros...
+                            <td
+                              colSpan={7}
+                              className="py-12 text-center text-[#475569]"
+                            >
+                              <Loader2
+                                size={22}
+                                className="mx-auto mb-2 animate-spin text-[#081D30]"
+                                aria-hidden="true"
+                              />
+                              Cargando registros…
                             </td>
                           </tr>
                         ) : paginatedEntities.length ? (
@@ -1282,76 +1392,113 @@ export const AdminDashboardPage = () => {
                               "MUNICIPALIDAD";
 
                             return (
-                              <tr key={ent.id} className="hover:bg-slate-50/80 transition">
-                                <td className="px-4 py-3 font-mono font-bold text-slate-700">
+                              <tr
+                                key={ent.id}
+                                className="transition-colors duration-150 hover:bg-[#F8FAFC]"
+                              >
+                                <td className="px-4 py-3 font-mono font-semibold text-[#0F172A] tabular-nums">
                                   {ent.ruc || "No registrado"}
                                 </td>
                                 <td className="px-4 py-3">
                                   <div className="flex items-center gap-2">
                                     <span
-                                      className={`rounded px-1.5 py-0.5 text-[10px] font-mono font-bold border ${isMuni
-                                        ? "bg-amber-50 text-amber-800 border-amber-200"
-                                        : "bg-sky-50 text-sky-800 border-sky-200"
-                                        }`}
+                                      className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                                        isMuni
+                                          ? "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+                                          : "border-[#BAE6FD] bg-[#F0F9FF] text-[#075985]"
+                                      }`}
                                     >
                                       {ent.sigla || "ENT"}
                                     </span>
-                                    <span className="font-bold text-slate-900">
-                                      {ent.nombre_oficial || ent.nombre || "Sin denominación"}
+                                    <span className="font-semibold text-[#0F172A]">
+                                      {ent.nombre_oficial ||
+                                        ent.nombre ||
+                                        "Sin denominación"}
                                     </span>
                                   </div>
                                 </td>
                                 <td className="px-4 py-3">
                                   <span
-                                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold border ${isMuni
-                                      ? "bg-amber-50 text-amber-800 border-amber-200"
-                                      : "bg-sky-50 text-sky-800 border-sky-200"
-                                      }`}
+                                    className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                                      isMuni
+                                        ? "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+                                        : "border-[#BAE6FD] bg-[#F0F9FF] text-[#075985]"
+                                    }`}
                                   >
-                                    {isMuni ? "Municipalidad" : "Empresa Estatal"}
+                                    {isMuni
+                                      ? "Municipalidad"
+                                      : "Empresa Estatal"}
                                   </span>
                                 </td>
-                                <td className="px-4 py-3 text-slate-600 max-w-xs truncate">
-                                  {ent.jurisdiccion || "Sin jurisdicción asignada"}
+                                <td className="max-w-xs truncate px-4 py-3 text-[#475569]">
+                                  {ent.jurisdiccion ||
+                                    "Sin jurisdicción asignada"}
                                 </td>
-                                <td className="px-4 py-3 font-mono text-[11px] text-slate-500">
-                                  <p>{ent.email_despacho || ent.email_contacto || ent.email || "No asignado"}</p>
-                                  <p>{ent.telefono || ent.central_telefonica || "No registrado"}</p>
+                                <td className="px-4 py-3 text-[11px] text-[#475569]">
+                                  <p>
+                                    {ent.email_despacho ||
+                                      ent.email_contacto ||
+                                      ent.email ||
+                                      "No asignado"}
+                                  </p>
+                                  <p className="text-[#64748B] tabular-nums">
+                                    {ent.telefono ||
+                                      ent.central_telefonica ||
+                                      "No registrado"}
+                                  </p>
                                 </td>
                                 <td className="px-4 py-3">
                                   <span
-                                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold border ${ent.activa
-                                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                      : "bg-slate-100 text-slate-600 border-slate-300"
-                                      }`}
+                                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                      ent.activa
+                                        ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
+                                        : "border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]"
+                                    }`}
                                   >
                                     <span
-                                      className={`h-1.5 w-1.5 rounded-full ${ent.activa ? "bg-emerald-500" : "bg-slate-400"
-                                        }`}
+                                      className={`h-1.5 w-1.5 rounded-full ${
+                                        ent.activa
+                                          ? "bg-emerald-600"
+                                          : "bg-[#64748B]"
+                                      }`}
+                                      aria-hidden="true"
                                     />
                                     {ent.activa ? "Activa" : "Inactiva"}
                                   </span>
                                 </td>
                                 <td className="px-4 py-3 text-right">
-                                  <div className="inline-flex items-center gap-1.5">
+                                  <div className="inline-flex items-center gap-1">
                                     <button
                                       type="button"
                                       onClick={() => handleOpenEditEntity(ent)}
-                                      className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-blue-600 transition"
+                                      className="rounded-lg p-1.5 text-[#475569] transition-colors duration-150 hover:bg-[#EEF2F6] hover:text-[#1E5678] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
                                       title="Editar datos de entidad"
+                                      aria-label={`Editar ${ent.nombre_oficial || ent.sigla}`}
                                     >
-                                      <Pencil size={15} />
+                                      <Pencil size={15} aria-hidden="true" />
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => handleToggleEntityStatus(ent)}
-                                      className={`rounded p-1 transition ${ent.activa
-                                        ? "text-slate-500 hover:bg-red-50 hover:text-red-600"
-                                        : "text-slate-500 hover:bg-emerald-50 hover:text-emerald-600"
-                                        }`}
-                                      title={ent.activa ? "Desactivar entidad" : "Habilitar entidad"}
+                                      onClick={() =>
+                                        handleToggleEntityStatus(ent)
+                                      }
+                                      className={`rounded-lg p-1.5 text-[#475569] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 cursor-pointer ${
+                                        ent.activa
+                                          ? "hover:bg-[#FEF2F2] hover:text-[#B91C1C] focus-visible:ring-[#B91C1C]"
+                                          : "hover:bg-[#ECFDF5] hover:text-[#065F46] focus-visible:ring-emerald-700"
+                                      }`}
+                                      title={
+                                        ent.activa
+                                          ? "Desactivar entidad"
+                                          : "Habilitar entidad"
+                                      }
+                                      aria-label={
+                                        ent.activa
+                                          ? `Desactivar ${ent.nombre_oficial || ent.sigla}`
+                                          : `Habilitar ${ent.nombre_oficial || ent.sigla}`
+                                      }
                                     >
-                                      <Power size={15} />
+                                      <Power size={15} aria-hidden="true" />
                                     </button>
                                   </div>
                                 </td>
@@ -1360,8 +1507,15 @@ export const AdminDashboardPage = () => {
                           })
                         ) : (
                           <tr>
-                            <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
-                              <FileText size={24} className="mx-auto mb-1 text-slate-300" />
+                            <td
+                              colSpan={7}
+                              className="px-4 py-12 text-center text-[#64748B]"
+                            >
+                              <FileText
+                                size={22}
+                                className="mx-auto mb-1 text-[#64748B]"
+                                aria-hidden="true"
+                              />
                               No hay registros que coincidan con la búsqueda.
                             </td>
                           </tr>
@@ -1372,33 +1526,40 @@ export const AdminDashboardPage = () => {
                 )}
 
                 {/* Paginación Entidades */}
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-200 pt-3 text-xs text-slate-500">
-                  <span>
-                    Mostrando {filteredEntities.length ? (pageEntities - 1) * PAGE_SIZE + 1 : 0}{" "}
-                    a {Math.min(pageEntities * PAGE_SIZE, filteredEntities.length)} de{" "}
-                    {filteredEntities.length} entidades
+                <div className="flex flex-col items-center justify-between gap-3 border-t border-[#D8E0E8] pt-3 text-xs text-[#475569] sm:flex-row">
+                  <span className="tabular-nums">
+                    Mostrando{" "}
+                    {filteredEntities.length
+                      ? (pageEntities - 1) * PAGE_SIZE + 1
+                      : 0}{" "}
+                    a{" "}
+                    {Math.min(
+                      pageEntities * PAGE_SIZE,
+                      filteredEntities.length,
+                    )}{" "}
+                    de {filteredEntities.length} entidades
                   </span>
                   <div className="flex items-center gap-2">
-                    <span>
+                    <span className="tabular-nums">
                       Página {pageEntities} de {totalEntityPages}
                     </span>
                     <button
                       type="button"
                       disabled={pageEntities <= 1}
                       onClick={() => setPageEntities((p) => p - 1)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 font-semibold text-[#0F172A] transition-colors duration-150 hover:bg-[#F8FAFC] disabled:opacity-40 cursor-pointer"
                     >
-                      <ChevronLeft size={14} />
+                      <ChevronLeft size={14} aria-hidden="true" />
                       Anterior
                     </button>
                     <button
                       type="button"
                       disabled={pageEntities >= totalEntityPages}
                       onClick={() => setPageEntities((p) => p + 1)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 font-semibold text-[#0F172A] transition-colors duration-150 hover:bg-[#F8FAFC] disabled:opacity-40 cursor-pointer"
                     >
                       Siguiente
-                      <ChevronRight size={14} />
+                      <ChevronRight size={14} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -1410,13 +1571,13 @@ export const AdminDashboardPage = () => {
             {/* ===================================================== */}
             {(activeTab === "operadores" || activeTab === "ciudadanos") && (
               <div className="space-y-4">
-                {/* Barra de Filtros y Acciones según pestaña activa */}
-                <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-                  {/* Buscador reactivo */}
+                {/* Fila 2 (Toolbar): 1. Buscador -> 2. Toggle vista -> 3. CTA Navy (extremo derecho) */}
+                <div className="flex flex-col items-stretch justify-between gap-2.5 lg:flex-row lg:items-center">
                   <div className="relative flex-1">
                     <Search
                       size={15}
-                      className="absolute left-3 top-2.5 text-slate-400"
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]"
+                      aria-hidden="true"
                     />
                     <input
                       type="text"
@@ -1425,73 +1586,56 @@ export const AdminDashboardPage = () => {
                         setQueryUsers(e.target.value);
                         setPageUsers(1);
                       }}
+                      aria-label={
+                        activeTab === "operadores"
+                          ? "Buscar operador técnico"
+                          : "Buscar ciudadano"
+                      }
                       placeholder={
                         activeTab === "operadores"
-                          ? "Buscar operador por DNI, nombres, correo o entidad..."
-                          : "Buscar ciudadano por DNI, nombres, apellidos o correo electrónico..."
+                          ? "Buscar operador por DNI, nombres, correo o entidad…"
+                          : "Buscar ciudadano por DNI, nombres, apellidos o correo electrónico…"
                       }
-                      className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
+                      className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white pl-9 pr-3 text-xs text-[#0F172A] placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:border-[#1E5678] focus:ring-2 focus:ring-[#1E5678]/20 focus:outline-none"
                     />
                   </div>
 
-                  {/* Acción de creación exclusiva de Cuentas de Entidades + Toggle Cards/Tabla */}
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <ViewModeToggle
+                      value={viewUsers}
+                      onChange={setViewUsers}
+                    />
+
                     {activeTab === "operadores" && (
                       <button
                         type="button"
                         onClick={() => setIsCreateOperatorOpen(true)}
-                        className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#081D30] px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 cursor-pointer"
+                        className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#081D30] px-3.5 text-xs font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#102A43] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] focus-visible:ring-offset-2 cursor-pointer"
                       >
-                        <UserPlus size={15} />
-                        <span>+ Crear Operador Técnico</span>
+                        <UserPlus size={15} aria-hidden="true" />
+                        <span>Crear Operador Técnico</span>
                       </button>
                     )}
-
-                    {/* Toggle Cards / Tabla */}
-                    <div className="flex items-center rounded-xl border border-slate-300 bg-slate-100 p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setViewUsers("cards")}
-                        className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
-                          viewUsers === "cards"
-                            ? "bg-white text-slate-900 shadow-2xs"
-                            : "text-slate-500 hover:text-slate-800"
-                        }`}
-                        title="Vista en Tarjetas"
-                      >
-                        <LayoutGrid size={14} />
-                        <span>Cards</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setViewUsers("table")}
-                        className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
-                          viewUsers === "table"
-                            ? "bg-white text-slate-900 shadow-2xs"
-                            : "text-slate-500 hover:text-slate-800"
-                        }`}
-                        title="Vista en Tabla"
-                      >
-                        <TableIcon size={14} />
-                        <span>Tabla</span>
-                      </button>
-                    </div>
                   </div>
                 </div>
 
                 {/* Banner de error al cargar usuarios */}
                 {usersError && (
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">
+                  <div
+                    role="alert"
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-xs text-[#991B1B] sm:flex-row sm:items-center"
+                  >
                     <div className="flex items-start gap-2.5">
                       <AlertTriangle
                         size={16}
-                        className="mt-0.5 shrink-0 text-red-600"
+                        className="mt-0.5 shrink-0 text-[#B91C1C]"
+                        aria-hidden="true"
                       />
                       <div>
-                        <p className="font-bold">
+                        <p className="font-semibold">
                           Error al cargar padrón de usuarios
                         </p>
-                        <p className="mt-0.5 text-[11px] text-red-700">
+                        <p className="mt-0.5 text-[11px] text-[#991B1B]">
                           {usersError}
                         </p>
                       </div>
@@ -1499,21 +1643,25 @@ export const AdminDashboardPage = () => {
                     <button
                       type="button"
                       onClick={() => fetchAdminData()}
-                      className="inline-flex shrink-0 items-center gap-1.5 self-end sm:self-auto rounded-lg bg-[#081D30] px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800 transition cursor-pointer"
+                      className="inline-flex shrink-0 items-center gap-1.5 self-end rounded-lg bg-[#081D30] px-3.5 py-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#102A43] sm:self-auto cursor-pointer"
                     >
-                      <RefreshCw size={13} />
+                      <RefreshCw size={13} aria-hidden="true" />
                       <span>Reintentar</span>
                     </button>
                   </div>
                 )}
 
-                {/* Vista Cards / Grid de Usuarios (Borde Superior Cromático) */}
+                {/* Vista Cards / Grid 3x3 de Usuarios */}
                 {viewUsers === "cards" ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                     {isLoading ? (
-                      <div className="col-span-full py-12 text-center text-slate-500">
-                        <Loader2 size={24} className="mx-auto mb-2 animate-spin text-[#081D30]" />
-                        Sincronizando padrón de usuarios y fiscalización...
+                      <div className="col-span-full py-12 text-center text-xs text-[#475569]">
+                        <Loader2
+                          size={22}
+                          className="mx-auto mb-2 animate-spin text-[#081D30]"
+                          aria-hidden="true"
+                        />
+                        Sincronizando padrón de usuarios y fiscalización…
                       </div>
                     ) : paginatedUsers.length ? (
                       paginatedUsers.map((usr) => {
@@ -1525,22 +1673,20 @@ export const AdminDashboardPage = () => {
                         return (
                           <article
                             key={usr.id}
-                            className={`flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-2xs transition hover:shadow-sm ${getUserTopBorder(
-                              usr
-                            )}`}
+                            className="flex flex-col justify-between rounded-xl border border-[#D8E0E8] bg-white p-4 transition-colors duration-150 hover:border-[#1E5678]"
                           >
                             <div className="space-y-3">
                               {/* Header Card Usuario */}
                               <div className="flex items-start justify-between gap-2">
-                                <div className="flex items-center gap-2.5">
-                                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 font-bold text-xs border border-slate-200">
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#D8E0E8] bg-[#F8FAFC] text-xs font-semibold text-[#081D30]">
                                     {(usr.nombres?.[0] || "U").toUpperCase()}
                                   </div>
-                                  <div>
-                                    <h3 className="text-xs font-bold text-slate-900 leading-tight">
+                                  <div className="min-w-0">
+                                    <h3 className="truncate text-xs font-semibold leading-tight text-[#0F172A]">
                                       {usr.nombres} {usr.apellidos}
                                     </h3>
-                                    <span className="font-mono text-[11px] text-slate-500">
+                                    <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
                                       DNI {usr.dni}
                                     </span>
                                   </div>
@@ -1548,62 +1694,50 @@ export const AdminDashboardPage = () => {
 
                                 {/* Estado Activo / Suspendido */}
                                 <span
-                                  className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold border ${usr.activo
-                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                    : "bg-red-50 text-red-700 border-red-200"
-                                    }`}
+                                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                    usr.activo
+                                      ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
+                                      : "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
+                                  }`}
                                 >
                                   <span
-                                    className={`h-1.5 w-1.5 rounded-full ${usr.activo ? "bg-emerald-500" : "bg-red-500"
-                                      }`}
+                                    className={`h-1.5 w-1.5 rounded-full ${
+                                      usr.activo
+                                        ? "bg-emerald-600"
+                                        : "bg-[#B91C1C]"
+                                    }`}
+                                    aria-hidden="true"
                                   />
                                   {usr.activo ? "Activo" : "Suspendido"}
                                 </span>
                               </div>
 
-                              {/* Correo y Rol */}
-                              <div className="space-y-1 text-xs text-slate-600">
-                                <p className="font-mono text-[11px] text-slate-500 truncate">
-                                  {usr.email}
-                                </p>
-                                <div className="pt-0.5">
-                                  {usr.rol === "CIUDADANO" ? (
-                                    <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 border border-slate-200">
-                                      Ciudadano Vecinal
-                                    </span>
-                                  ) : usr.rol === "OPERADOR_ENTIDAD" ? (
-                                    <span className="inline-block rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-800 border border-blue-200">
-                                      Operador Institucional
-                                    </span>
-                                  ) : (
-                                    <span className="inline-block rounded-md bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-800 border border-purple-200">
-                                      Super Administrador
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
+                              {/* Correo (font-sans, sin badges redundantes por pestaña) */}
+                              <p className="truncate text-xs text-[#475569]">
+                                {usr.email}
+                              </p>
 
-                              {/* Indicador de Fiabilidad Ciudadana */}
+                              {/* Bloque específico según rol */}
                               {isCitizen ? (
-                                <div className="rounded-xl border border-slate-100 bg-slate-50 p-3 space-y-2">
+                                <div className="space-y-2 rounded-lg border border-[#D8E0E8] bg-[#F8FAFC] p-3">
                                   <div className="flex items-center justify-between text-xs">
-                                    <span className="font-semibold text-slate-600 text-[11px]">
-                                      Fiabilidad Ciudadana:
+                                    <span className="text-[11px] font-medium text-[#475569]">
+                                      Fiabilidad ciudadana
                                     </span>
                                     {hasFiabilidad ? (
                                       <span
-                                        className={`font-mono text-xs font-bold ${
+                                        className={`text-xs font-semibold tabular-nums ${
                                           fiab >= 80
-                                            ? "text-emerald-700"
+                                            ? "text-[#065F46]"
                                             : fiab >= 50
-                                              ? "text-amber-700"
-                                              : "text-red-700"
+                                              ? "text-[#92400E]"
+                                              : "text-[#991B1B]"
                                         }`}
                                       >
                                         {fiab}%
                                       </span>
                                     ) : (
-                                      <span className="text-[11px] font-semibold text-slate-500">
+                                      <span className="text-[11px] font-medium text-[#64748B]">
                                         Sin reportes
                                       </span>
                                     )}
@@ -1611,15 +1745,14 @@ export const AdminDashboardPage = () => {
 
                                   {hasFiabilidad ? (
                                     <>
-                                      {/* Barra de progreso visual */}
-                                      <div className="h-2 w-full rounded-full bg-slate-200 overflow-hidden">
+                                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
                                         <div
-                                          className={`h-full transition-all duration-300 ${
+                                          className={`h-full transition-[width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
                                             fiab >= 80
-                                              ? "bg-emerald-500"
+                                              ? "bg-emerald-600"
                                               : fiab >= 50
-                                                ? "bg-amber-500"
-                                                : "bg-red-500"
+                                                ? "bg-amber-600"
+                                                : "bg-[#B91C1C]"
                                           }`}
                                           style={{
                                             width: `${Math.min(100, Math.max(5, fiab))}%`,
@@ -1627,15 +1760,14 @@ export const AdminDashboardPage = () => {
                                         />
                                       </div>
 
-                                      {/* Etiqueta semántica */}
-                                      <div className="flex items-center justify-between text-[10px]">
+                                      <div className="flex items-center justify-between gap-2 text-[11px]">
                                         <span
-                                          className={`font-bold ${
+                                          className={`font-medium ${
                                             fiab >= 80
-                                              ? "text-emerald-700"
+                                              ? "text-[#065F46]"
                                               : fiab >= 50
-                                                ? "text-amber-700"
-                                                : "text-red-700"
+                                                ? "text-[#92400E]"
+                                                : "text-[#991B1B]"
                                           }`}
                                         >
                                           {fiab >= 80
@@ -1644,56 +1776,62 @@ export const AdminDashboardPage = () => {
                                               ? "Atención / Reportes desestimados"
                                               : "Baja fiabilidad / Posible reincidencia"}
                                         </span>
-                                        <span className="text-slate-400">
+                                        <span className="shrink-0 text-[#64748B] tabular-nums">
                                           {usr.total_reportes} reportes
                                         </span>
                                       </div>
                                     </>
                                   ) : (
-                                    <div className="flex items-center justify-between text-[10px] text-slate-400">
+                                    <div className="flex items-center justify-between text-[11px] text-[#64748B]">
                                       <span>Sin historial evaluable</span>
-                                      <span>{usr.total_reportes} reportes</span>
+                                      <span className="tabular-nums">
+                                        {usr.total_reportes} reportes
+                                      </span>
                                     </div>
                                   )}
                                 </div>
                               ) : (
-                                <div className="rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-xs text-slate-600 space-y-1">
-                                  <span className="text-[11px] text-slate-500 block">
-                                    Adscripción de Seguridad:
+                                <div className="space-y-0.5 rounded-lg border border-[#D8E0E8] bg-[#F8FAFC] p-3 text-xs">
+                                  <span className="block text-[11px] font-medium text-[#64748B]">
+                                    Entidad asignada
                                   </span>
-                                  <span className="font-semibold text-slate-800 block">
-                                    {usr.entidad_nombre || "Gobierno Central Metropolitano"}
-                                  </span>
-                                  <span className="text-[10px] text-slate-400 block">
-                                    Fiabilidad ciudadana: N/A
+                                  <span className="block font-semibold text-[#0F172A]">
+                                    {usr.entidad_nombre ||
+                                      "Gobierno Central Metropolitano"}
                                   </span>
                                 </div>
                               )}
                             </div>
 
                             {/* Acciones Administrativas según Matriz de Roles */}
-                            <div className="mt-4 border-t border-slate-100 pt-3">
+                            <div className="mt-4 border-t border-[#D8E0E8] pt-3">
                               {usr.rol === "SUPER_ADMIN" ? (
-                                <div className="w-full text-center py-2 px-2.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-600">
-                                  <span>Cuenta Raíz Metropolitana (No mutable)</span>
+                                <div className="w-full rounded-lg border border-[#D8E0E8] bg-[#F8FAFC] px-2.5 py-2 text-center text-[11px] font-semibold text-[#475569]">
+                                  <span>
+                                    Cuenta Raíz Metropolitana (No mutable)
+                                  </span>
                                 </div>
                               ) : usr.rol === "OPERADOR_ENTIDAD" ? (
                                 <button
                                   type="button"
                                   onClick={() => handleToggleUserStatus(usr)}
-                                  className={`w-full flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${usr.activo
-                                    ? "border-red-200 text-red-700 bg-red-50/50 hover:bg-red-50"
-                                    : "border-emerald-200 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-50"
-                                    }`}
+                                  className={`flex w-full items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 cursor-pointer ${
+                                    usr.activo
+                                      ? "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] hover:bg-red-100/70 focus-visible:ring-[#B91C1C]"
+                                      : "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46] hover:bg-emerald-100/70 focus-visible:ring-emerald-700"
+                                  }`}
                                 >
                                   {usr.activo ? (
                                     <>
-                                      <UserX size={13} />
+                                      <UserX size={13} aria-hidden="true" />
                                       <span>Suspender</span>
                                     </>
                                   ) : (
                                     <>
-                                      <UserCheck size={13} />
+                                      <UserCheck
+                                        size={13}
+                                        aria-hidden="true"
+                                      />
                                       <span>Reactivar</span>
                                     </>
                                   )}
@@ -1703,28 +1841,36 @@ export const AdminDashboardPage = () => {
                                   <button
                                     type="button"
                                     onClick={() => handleOpenNotifyUser(usr)}
-                                    className="flex-1 flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                                    className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0F172A] transition-colors duration-150 hover:border-[#1E5678] hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
                                   >
-                                    <Bell size={13} className="text-amber-500" />
+                                    <Bell
+                                      size={13}
+                                      className="text-[#1E5678]"
+                                      aria-hidden="true"
+                                    />
                                     <span>Notificar</span>
                                   </button>
 
                                   <button
                                     type="button"
                                     onClick={() => handleToggleUserStatus(usr)}
-                                    className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${usr.activo
-                                      ? "border-red-200 text-red-700 bg-red-50/50 hover:bg-red-50"
-                                      : "border-emerald-200 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-50"
-                                      }`}
+                                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 cursor-pointer ${
+                                      usr.activo
+                                        ? "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] hover:bg-red-100/70 focus-visible:ring-[#B91C1C]"
+                                        : "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46] hover:bg-emerald-100/70 focus-visible:ring-emerald-700"
+                                    }`}
                                   >
                                     {usr.activo ? (
                                       <>
-                                        <UserX size={13} />
+                                        <UserX size={13} aria-hidden="true" />
                                         <span>Suspender</span>
                                       </>
                                     ) : (
                                       <>
-                                        <UserCheck size={13} />
+                                        <UserCheck
+                                          size={13}
+                                          aria-hidden="true"
+                                        />
                                         <span>Reactivar</span>
                                       </>
                                     )}
@@ -1736,37 +1882,48 @@ export const AdminDashboardPage = () => {
                         );
                       })
                     ) : (
-                      <div className="col-span-full py-12 text-center text-slate-400">
-                        <FileText size={28} className="mx-auto mb-2 text-slate-300" />
-                        No se encontraron usuarios en el padrón con los criterios especificados.
+                      <div className="col-span-full py-12 text-center text-xs text-[#64748B]">
+                        <FileText
+                          size={26}
+                          className="mx-auto mb-2 text-[#64748B]"
+                          aria-hidden="true"
+                        />
+                        No se encontraron usuarios en el padrón con los
+                        criterios especificados.
                       </div>
                     )}
                   </div>
                 ) : (
                   /* Vista Tabla de Usuarios */
-                  <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <div className="overflow-x-auto rounded-xl border border-[#D8E0E8]">
                     <table className="w-full min-w-[850px] text-left text-xs">
-                      <thead className="border-b border-slate-200 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 font-bold">
+                      <thead className="border-b border-[#D8E0E8] bg-[#F8FAFC] text-[11px] font-semibold text-[#475569]">
                         <tr>
                           <th className="px-4 py-3">DNI</th>
-                          <th className="px-4 py-3">Nombres y Apellidos</th>
-                          <th className="px-4 py-3">Correo Electrónico</th>
-                          <th className="px-4 py-3">Rol Institucional</th>
+                          <th className="px-4 py-3">Nombres y apellidos</th>
+                          <th className="px-4 py-3">Correo electrónico</th>
                           <th className="px-4 py-3">
                             {activeTab === "operadores"
-                              ? "Entidad Asignada"
-                              : "Fiabilidad Ciudadana"}
+                              ? "Entidad asignada"
+                              : "Fiabilidad ciudadana"}
                           </th>
                           <th className="px-4 py-3">Estado</th>
                           <th className="px-4 py-3 text-right">Acciones</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 bg-white">
+                      <tbody className="divide-y divide-[#D8E0E8] bg-white">
                         {isLoading ? (
                           <tr>
-                            <td colSpan={7} className="py-12 text-center text-slate-500">
-                              <Loader2 size={24} className="mx-auto mb-2 animate-spin text-[#081D30]" />
-                              Cargando padrón...
+                            <td
+                              colSpan={6}
+                              className="py-12 text-center text-[#475569]"
+                            >
+                              <Loader2
+                                size={22}
+                                className="mx-auto mb-2 animate-spin text-[#081D30]"
+                                aria-hidden="true"
+                              />
+                              Cargando padrón…
                             </td>
                           </tr>
                         ) : paginatedUsers.length ? (
@@ -1774,56 +1931,46 @@ export const AdminDashboardPage = () => {
                             const isCitizen = usr.rol === "CIUDADANO";
                             const hasFiabilidad =
                               typeof usr.fiabilidad_pct === "number";
-                            const fiab = hasFiabilidad ? usr.fiabilidad_pct : null;
+                            const fiab = hasFiabilidad
+                              ? usr.fiabilidad_pct
+                              : null;
 
                             return (
-                              <tr key={usr.id} className="hover:bg-slate-50/80 transition">
-                                <td className="px-4 py-3 font-mono font-bold text-slate-700">
+                              <tr
+                                key={usr.id}
+                                className="transition-colors duration-150 hover:bg-[#F8FAFC]"
+                              >
+                                <td className="px-4 py-3 font-mono font-semibold text-[#0F172A] tabular-nums">
                                   {usr.dni}
                                 </td>
-                                <td className="px-4 py-3 font-bold text-slate-900">
+                                <td className="px-4 py-3 font-semibold text-[#0F172A]">
                                   {usr.nombres} {usr.apellidos}
                                 </td>
-                                <td className="px-4 py-3 font-mono text-[11px] text-slate-500">
+                                <td className="px-4 py-3 text-xs text-[#475569]">
                                   {usr.email}
-                                </td>
-                                <td className="px-4 py-3">
-                                  {usr.rol === "CIUDADANO" ? (
-                                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 border border-slate-200">
-                                      Ciudadano
-                                    </span>
-                                  ) : usr.rol === "OPERADOR_ENTIDAD" ? (
-                                    <span className="rounded bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-800 border border-blue-200">
-                                      Operador
-                                    </span>
-                                  ) : (
-                                    <span className="rounded bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-800 border border-purple-200">
-                                      Super Admin
-                                    </span>
-                                  )}
                                 </td>
                                 <td className="px-4 py-3">
                                   {isCitizen ? (
                                     hasFiabilidad ? (
                                       <div className="flex items-center gap-2">
                                         <span
-                                          className={`font-mono text-xs font-bold ${
+                                          className={`text-xs font-semibold tabular-nums ${
                                             fiab >= 80
-                                              ? "text-emerald-700"
+                                              ? "text-[#065F46]"
                                               : fiab >= 50
-                                                ? "text-amber-700"
-                                                : "text-red-700"
+                                                ? "text-[#92400E]"
+                                                : "text-[#991B1B]"
                                           }`}
                                         >
                                           {fiab}%
                                         </span>
                                         <span
-                                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
+                                          className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
                                             fiab >= 80
-                                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                              ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
                                               : fiab >= 50
-                                                ? "bg-amber-50 text-amber-700 border-amber-200"
-                                                : "bg-red-50 text-red-700 border-red-200"
+                                                ? "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+                                                : "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
                                           }`}
                                         >
                                           {fiab >= 80
@@ -1834,65 +1981,113 @@ export const AdminDashboardPage = () => {
                                         </span>
                                       </div>
                                     ) : (
-                                      <span className="text-[11px] font-medium text-slate-400">
+                                      <span className="text-[11px] font-medium text-[#64748B]">
                                         Sin reportes
                                       </span>
                                     )
                                   ) : (
-                                    <span className="text-[11px] font-semibold text-slate-700">
-                                      {usr.entidad_nombre || "N/A"}
+                                    <span className="text-xs font-medium text-[#0F172A]">
+                                      {usr.entidad_nombre || "Sin entidad"}
                                     </span>
                                   )}
                                 </td>
                                 <td className="px-4 py-3">
                                   <span
-                                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold border ${usr.activo
-                                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                      : "bg-red-50 text-red-700 border-red-200"
-                                      }`}
+                                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                      usr.activo
+                                        ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
+                                        : "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
+                                    }`}
                                   >
                                     <span
-                                      className={`h-1.5 w-1.5 rounded-full ${usr.activo ? "bg-emerald-500" : "bg-red-500"
-                                        }`}
+                                      className={`h-1.5 w-1.5 rounded-full ${
+                                        usr.activo
+                                          ? "bg-emerald-600"
+                                          : "bg-[#B91C1C]"
+                                      }`}
+                                      aria-hidden="true"
                                     />
                                     {usr.activo ? "Activo" : "Suspendido"}
                                   </span>
                                 </td>
                                 <td className="px-4 py-3 text-right">
                                   {usr.rol === "SUPER_ADMIN" ? (
-                                    <span className="text-[10px] text-slate-400 font-semibold">No mutable</span>
+                                    <span className="text-[11px] font-medium text-[#64748B]">
+                                      No mutable
+                                    </span>
                                   ) : usr.rol === "OPERADOR_ENTIDAD" ? (
                                     <button
                                       type="button"
-                                      onClick={() => handleToggleUserStatus(usr)}
-                                      className={`rounded p-1 transition ${usr.activo
-                                        ? "text-slate-500 hover:bg-red-50 hover:text-red-600"
-                                        : "text-slate-500 hover:bg-emerald-50 hover:text-emerald-600"
-                                        }`}
-                                      title={usr.activo ? "Suspender cuenta" : "Reactivar cuenta"}
+                                      onClick={() =>
+                                        handleToggleUserStatus(usr)
+                                      }
+                                      className={`rounded-lg p-1.5 text-[#475569] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 cursor-pointer ${
+                                        usr.activo
+                                          ? "hover:bg-[#FEF2F2] hover:text-[#B91C1C] focus-visible:ring-[#B91C1C]"
+                                          : "hover:bg-[#ECFDF5] hover:text-[#065F46] focus-visible:ring-emerald-700"
+                                      }`}
+                                      title={
+                                        usr.activo
+                                          ? "Suspender cuenta"
+                                          : "Reactivar cuenta"
+                                      }
+                                      aria-label={
+                                        usr.activo
+                                          ? `Suspender a ${usr.nombres}`
+                                          : `Reactivar a ${usr.nombres}`
+                                      }
                                     >
-                                      {usr.activo ? <UserX size={15} /> : <UserCheck size={15} />}
+                                      {usr.activo ? (
+                                        <UserX size={15} aria-hidden="true" />
+                                      ) : (
+                                        <UserCheck
+                                          size={15}
+                                          aria-hidden="true"
+                                        />
+                                      )}
                                     </button>
                                   ) : (
-                                    <div className="inline-flex items-center gap-1.5">
+                                    <div className="inline-flex items-center gap-1">
                                       <button
                                         type="button"
-                                        onClick={() => handleOpenNotifyUser(usr)}
-                                        className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-amber-600 transition"
-                                        title="Enviar advertencia"
+                                        onClick={() =>
+                                          handleOpenNotifyUser(usr)
+                                        }
+                                        className="rounded-lg p-1.5 text-[#475569] transition-colors duration-150 hover:bg-[#EEF2F6] hover:text-[#1E5678] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
+                                        title="Enviar notificación"
+                                        aria-label={`Notificar a ${usr.nombres}`}
                                       >
-                                        <Bell size={15} />
+                                        <Bell size={15} aria-hidden="true" />
                                       </button>
                                       <button
                                         type="button"
-                                        onClick={() => handleToggleUserStatus(usr)}
-                                        className={`rounded p-1 transition ${usr.activo
-                                          ? "text-slate-500 hover:bg-red-50 hover:text-red-600"
-                                          : "text-slate-500 hover:bg-emerald-50 hover:text-emerald-600"
-                                          }`}
-                                        title={usr.activo ? "Suspender cuenta" : "Reactivar cuenta"}
+                                        onClick={() =>
+                                          handleToggleUserStatus(usr)
+                                        }
+                                        className={`rounded-lg p-1.5 text-[#475569] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 cursor-pointer ${
+                                          usr.activo
+                                            ? "hover:bg-[#FEF2F2] hover:text-[#B91C1C] focus-visible:ring-[#B91C1C]"
+                                            : "hover:bg-[#ECFDF5] hover:text-[#065F46] focus-visible:ring-emerald-700"
+                                        }`}
+                                        title={
+                                          usr.activo
+                                            ? "Suspender cuenta"
+                                            : "Reactivar cuenta"
+                                        }
+                                        aria-label={
+                                          usr.activo
+                                            ? `Suspender a ${usr.nombres}`
+                                            : `Reactivar a ${usr.nombres}`
+                                        }
                                       >
-                                        {usr.activo ? <UserX size={15} /> : <UserCheck size={15} />}
+                                        {usr.activo ? (
+                                          <UserX size={15} aria-hidden="true" />
+                                        ) : (
+                                          <UserCheck
+                                            size={15}
+                                            aria-hidden="true"
+                                          />
+                                        )}
                                       </button>
                                     </div>
                                   )}
@@ -1902,8 +2097,15 @@ export const AdminDashboardPage = () => {
                           })
                         ) : (
                           <tr>
-                            <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
-                              <FileText size={24} className="mx-auto mb-1 text-slate-300" />
+                            <td
+                              colSpan={6}
+                              className="px-4 py-12 text-center text-[#64748B]"
+                            >
+                              <FileText
+                                size={22}
+                                className="mx-auto mb-1 text-[#64748B]"
+                                aria-hidden="true"
+                              />
                               No hay usuarios coincidentes.
                             </td>
                           </tr>
@@ -1914,34 +2116,35 @@ export const AdminDashboardPage = () => {
                 )}
 
                 {/* Paginación Usuarios */}
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-200 pt-3 text-xs text-slate-500">
-                  <span>
-                    Mostrando {filteredUsers.length ? (pageUsers - 1) * PAGE_SIZE + 1 : 0} a{" "}
-                    {Math.min(pageUsers * PAGE_SIZE, filteredUsers.length)} de{" "}
+                <div className="flex flex-col items-center justify-between gap-3 border-t border-[#D8E0E8] pt-3 text-xs text-[#475569] sm:flex-row">
+                  <span className="tabular-nums">
+                    Mostrando{" "}
+                    {filteredUsers.length ? (pageUsers - 1) * PAGE_SIZE + 1 : 0}{" "}
+                    a {Math.min(pageUsers * PAGE_SIZE, filteredUsers.length)} de{" "}
                     {filteredUsers.length}{" "}
                     {activeTab === "operadores" ? "operadores" : "ciudadanos"}
                   </span>
                   <div className="flex items-center gap-2">
-                    <span>
+                    <span className="tabular-nums">
                       Página {pageUsers} de {totalUserPages}
                     </span>
                     <button
                       type="button"
                       disabled={pageUsers <= 1}
                       onClick={() => setPageUsers((p) => p - 1)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 font-semibold text-[#0F172A] transition-colors duration-150 hover:bg-[#F8FAFC] disabled:opacity-40 cursor-pointer"
                     >
-                      <ChevronLeft size={14} />
+                      <ChevronLeft size={14} aria-hidden="true" />
                       Anterior
                     </button>
                     <button
                       type="button"
                       disabled={pageUsers >= totalUserPages}
                       onClick={() => setPageUsers((p) => p + 1)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 font-semibold text-[#0F172A] transition-colors duration-150 hover:bg-[#F8FAFC] disabled:opacity-40 cursor-pointer"
                     >
                       Siguiente
-                      <ChevronRight size={14} />
+                      <ChevronRight size={14} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -2041,12 +2244,12 @@ const EntityLocationPickerMap = ({ lat, lng, onSelectCoords }) => {
           border-radius: 9999px;
           background: #081D30;
           border: 3px solid #ffffff;
-          box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.32), 0 3px 8px rgba(15, 23, 42, 0.4);
+          box-shadow: 0 0 0 4px rgba(30, 86, 120, 0.30), 0 3px 8px rgba(8, 29, 48, 0.36);
           display: flex;
           align-items: center;
           justify-content: center;
         ">
-          <div style="width: 7px; height: 7px; border-radius: 9999px; background: #fbbf24;"></div>
+          <div style="width: 7px; height: 7px; border-radius: 9999px; background: #BAE6FD;"></div>
         </div>
       `,
       iconSize: [26, 26],
@@ -2458,25 +2661,33 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs transition-opacity animate-in fade-in"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="entity-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#081D30]/60 p-4 backdrop-blur-[2px] animate-in fade-in"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
       <div
-        className={`relative w-full overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-200 transition-all duration-200 ${
+        className={`animate-modal-in relative w-full overflow-hidden rounded-xl border border-[#D8E0E8] bg-white shadow-[var(--shadow-modal)] transition-[max-width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
           showMap ? "max-w-5xl" : "max-w-lg"
         }`}
       >
         {/* Cabecera */}
-        <div className="flex items-center justify-between border-b border-slate-100 bg-[#081D30] px-5 py-4 text-white">
+        <div className="flex items-center justify-between bg-[#081D30] px-5 py-4 text-white">
           <div className="flex items-center gap-2.5">
-            <div className="rounded-lg bg-blue-600/30 p-2 text-blue-400 border border-blue-500/30">
-              <Building2 size={20} />
+            <div className="rounded-lg border border-white/15 bg-white/10 p-2 text-white">
+              <Building2 size={18} aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-sm sm:text-base font-bold tracking-tight text-white">
-                {initialData ? "Editar Entidad Pública" : "Registrar Entidad Pública"}
+              <h2
+                id="entity-modal-title"
+                className="text-sm font-semibold tracking-tight text-white sm:text-base"
+              >
+                {initialData
+                  ? "Editar Entidad Pública"
+                  : "Registrar Entidad Pública"}
               </h2>
               <p className="text-[11px] text-slate-300">
                 Gobernanza y asignación operativa en Lima Metropolitana
@@ -2487,9 +2698,10 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+            aria-label="Cerrar modal"
+            className="rounded-lg p-1.5 text-slate-300 transition-colors duration-150 hover:bg-[#102A43] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-40 cursor-pointer"
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
@@ -2502,21 +2714,31 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
           {/* Columna Izquierda: Formulario */}
           <form
             onSubmit={handleSubmit}
-            className={`p-6 space-y-4 max-h-[82vh] overflow-y-auto ${
-              showMap ? "lg:col-span-7 lg:border-r lg:border-slate-200" : ""
+            className={`modal-scroll max-h-[82vh] space-y-4 overflow-y-auto p-6 ${
+              showMap ? "lg:col-span-7 lg:border-r lg:border-[#D8E0E8]" : ""
             }`}
           >
             {submitError && (
-              <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 animate-in fade-in">
-                <AlertTriangle size={15} className="shrink-0 text-red-600" />
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs text-[#991B1B] animate-in fade-in"
+              >
+                <AlertTriangle
+                  size={15}
+                  className="shrink-0 text-[#B91C1C]"
+                  aria-hidden="true"
+                />
                 <span>{submitError}</span>
               </div>
             )}
 
             {/* Nombre Oficial */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Razón Social / Nombre Oficial *
+              <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+                Razón social / Nombre oficial{" "}
+                <span className="text-[#B91C1C]" aria-hidden="true">
+                  *
+                </span>
               </label>
               <input
                 type="text"
@@ -2528,24 +2750,27 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
                   if (touched.nombre) setSubmitError("");
                 }}
                 placeholder="Ej. Municipalidad Metropolitana de Lima"
-                className={`w-full rounded-xl border px-3.5 py-2 text-xs text-slate-800 outline-none transition focus:ring-1 ${
+                className={`w-full rounded-lg border px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:ring-2 focus:outline-none ${
                   touched.nombre && errors.nombre
-                    ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
-                    : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
+                    ? "border-[#B91C1C] bg-[#FEF2F2]/40 focus:border-[#B91C1C] focus:ring-[#B91C1C]/20"
+                    : "border-[#CBD5E1] bg-white focus:border-[#1E5678] focus:ring-[#1E5678]/20"
                 }`}
               />
               {touched.nombre && errors.nombre && (
-                <p className="mt-1 text-[11px] text-red-600 font-medium">
+                <p className="mt-1 text-[11px] font-medium text-[#B91C1C]">
                   {errors.nombre}
                 </p>
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {/* Sigla */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Sigla / Acrónimo *
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+                  Sigla / Acrónimo{" "}
+                  <span className="text-[#B91C1C]" aria-hidden="true">
+                    *
+                  </span>
                 </label>
                 <input
                   type="text"
@@ -2560,14 +2785,14 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
                     if (touched.sigla) setSubmitError("");
                   }}
                   placeholder="Ej. MML, SEDAPAL"
-                  className={`w-full rounded-xl border px-3.5 py-2 text-xs font-mono font-bold text-slate-800 outline-none uppercase transition focus:ring-1 ${
+                  className={`w-full rounded-lg border px-3 py-2 font-mono text-xs font-semibold uppercase text-[#0F172A] placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:ring-2 focus:outline-none ${
                     touched.sigla && errors.sigla
-                      ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
-                      : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
+                      ? "border-[#B91C1C] bg-[#FEF2F2]/40 focus:border-[#B91C1C] focus:ring-[#B91C1C]/20"
+                      : "border-[#CBD5E1] bg-white focus:border-[#1E5678] focus:ring-[#1E5678]/20"
                   }`}
                 />
                 {touched.sigla && errors.sigla && (
-                  <p className="mt-1 text-[11px] text-red-600 font-medium">
+                  <p className="mt-1 text-[11px] font-medium text-[#B91C1C]">
                     {errors.sigla}
                   </p>
                 )}
@@ -2575,8 +2800,11 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
 
               {/* RUC (11 dígitos numéricos estrictos) */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  RUC Oficial (11 dígitos) *
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+                  RUC oficial (11 dígitos){" "}
+                  <span className="text-[#B91C1C]" aria-hidden="true">
+                    *
+                  </span>
                 </label>
                 <input
                   type="text"
@@ -2586,19 +2814,21 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
                   value={formData.ruc}
                   onBlur={() => handleBlur("ruc")}
                   onChange={(e) => {
-                    const numOnly = e.target.value.replace(/\D/g, "").slice(0, 11);
+                    const numOnly = e.target.value
+                      .replace(/\D/g, "")
+                      .slice(0, 11);
                     setFormData({ ...formData, ruc: numOnly });
                     if (touched.ruc) setSubmitError("");
                   }}
                   placeholder="20131380951"
-                  className={`w-full rounded-xl border px-3.5 py-2 text-xs font-mono font-bold text-slate-800 outline-none transition focus:ring-1 ${
+                  className={`w-full rounded-lg border px-3 py-2 font-mono text-xs font-semibold text-[#0F172A] tabular-nums placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:ring-2 focus:outline-none ${
                     touched.ruc && errors.ruc
-                      ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
-                      : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
+                      ? "border-[#B91C1C] bg-[#FEF2F2]/40 focus:border-[#B91C1C] focus:ring-[#B91C1C]/20"
+                      : "border-[#CBD5E1] bg-white focus:border-[#1E5678] focus:ring-[#1E5678]/20"
                   }`}
                 />
                 {touched.ruc && errors.ruc && (
-                  <p className="mt-1 text-[11px] text-red-600 font-medium">
+                  <p className="mt-1 text-[11px] font-medium text-[#B91C1C]">
                     {errors.ruc}
                   </p>
                 )}
@@ -2607,15 +2837,18 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
 
             {/* Tipo Institucional */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Tipo Institucional *
+              <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+                Tipo institucional{" "}
+                <span className="text-[#B91C1C]" aria-hidden="true">
+                  *
+                </span>
               </label>
               <select
                 value={formData.tipo}
                 onChange={(e) =>
                   setFormData({ ...formData, tipo: e.target.value })
                 }
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
+                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#0F172A] transition-[border-color,box-shadow] duration-150 focus:border-[#1E5678] focus:ring-2 focus:ring-[#1E5678]/20 focus:outline-none"
               >
                 <option value="MUNICIPALIDAD">
                   Municipalidad (Gobierno Local / Distrital)
@@ -2628,8 +2861,11 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
 
             {/* Jurisdicción */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Jurisdicción y Competencia Técnica *
+              <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+                Jurisdicción y competencia técnica{" "}
+                <span className="text-[#B91C1C]" aria-hidden="true">
+                  *
+                </span>
               </label>
               <input
                 type="text"
@@ -2640,28 +2876,29 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
                   setFormData({ ...formData, jurisdiccion: e.target.value });
                   if (touched.jurisdiccion) setSubmitError("");
                 }}
-                placeholder="Ej. Vías Metropolitanas, Cercado de Lima, etc."
-                className={`w-full rounded-xl border px-3.5 py-2 text-xs text-slate-800 outline-none transition focus:ring-1 ${
+                placeholder="Ej. Vías Metropolitanas, Cercado de Lima…"
+                className={`w-full rounded-lg border px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:ring-2 focus:outline-none ${
                   touched.jurisdiccion && errors.jurisdiccion
-                    ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
-                    : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
+                    ? "border-[#B91C1C] bg-[#FEF2F2]/40 focus:border-[#B91C1C] focus:ring-[#B91C1C]/20"
+                    : "border-[#CBD5E1] bg-white focus:border-[#1E5678] focus:ring-[#1E5678]/20"
                 }`}
               />
               {touched.jurisdiccion && errors.jurisdiccion && (
-                <p className="mt-1 text-[11px] text-red-600 font-medium">
+                <p className="mt-1 text-[11px] font-medium text-[#B91C1C]">
                   {errors.jurisdiccion}
                 </p>
               )}
             </div>
 
             {/* Contacto: Email y Teléfono */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Correo Institucional de Despacho
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+                  Correo institucional de despacho
                 </label>
                 <input
                   type="email"
+                  spellCheck={false}
                   value={formData.email}
                   onBlur={() => handleBlur("email")}
                   onChange={(e) => {
@@ -2669,22 +2906,22 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
                     if (touched.email) setSubmitError("");
                   }}
                   placeholder="operaciones@entidad.gob.pe"
-                  className={`w-full rounded-xl border px-3.5 py-2 text-xs text-slate-800 outline-none transition focus:ring-1 ${
+                  className={`w-full rounded-lg border px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:ring-2 focus:outline-none ${
                     touched.email && errors.email
-                      ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
-                      : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
+                      ? "border-[#B91C1C] bg-[#FEF2F2]/40 focus:border-[#B91C1C] focus:ring-[#B91C1C]/20"
+                      : "border-[#CBD5E1] bg-white focus:border-[#1E5678] focus:ring-[#1E5678]/20"
                   }`}
                 />
                 {touched.email && errors.email && (
-                  <p className="mt-1 text-[11px] text-red-600 font-medium">
+                  <p className="mt-1 text-[11px] font-medium text-[#B91C1C]">
                     {errors.email}
                   </p>
                 )}
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Central de Emergencias / Teléfono
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+                  Central de emergencias / Teléfono
                 </label>
                 <input
                   type="text"
@@ -2693,29 +2930,41 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
                     setFormData({ ...formData, telefono: e.target.value })
                   }
                   placeholder="(01) 632-1300"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
+                  className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:border-[#1E5678] focus:ring-2 focus:ring-[#1E5678]/20 focus:outline-none"
                 />
               </div>
             </div>
 
             {/* Campos de Geolocalización Institucional */}
-            <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+            <div className="space-y-2.5 rounded-xl border border-[#D8E0E8] bg-[#F8FAFC] p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                  <MapPin size={14} className="text-blue-600" />
-                  <span>Geolocalización Institucional</span>
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-[#0F172A]">
+                  <MapPin
+                    size={14}
+                    className="text-[#1E5678]"
+                    aria-hidden="true"
+                  />
+                  <span>Geolocalización institucional</span>
                 </label>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={handleObtenerUbicacion}
                     disabled={obteniendoGps}
-                    className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#081D30] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                    className="flex items-center gap-1.5 rounded-lg bg-[#081D30] px-2.5 py-1.5 text-[11px] font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#102A43] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] disabled:opacity-50 cursor-pointer"
                   >
                     {obteniendoGps ? (
-                      <Loader2 size={13} className="animate-spin text-white" />
+                      <Loader2
+                        size={13}
+                        className="animate-spin text-white"
+                        aria-hidden="true"
+                      />
                     ) : (
-                      <MapPin size={13} className="text-amber-400" />
+                      <MapPin
+                        size={13}
+                        className="text-slate-200"
+                        aria-hidden="true"
+                      />
                     )}
                     <span>Capturar Coordenadas GPS</span>
                   </button>
@@ -2723,23 +2972,27 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
                   <button
                     type="button"
                     onClick={() => setShowMap((prev) => !prev)}
-                    className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                    className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer ${
                       showMap
-                        ? "border-blue-600 bg-blue-50 text-blue-800"
-                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                        ? "border-[#1E5678] bg-[#F0F9FF] text-[#1E5678]"
+                        : "border-[#CBD5E1] bg-white text-[#0F172A] hover:border-[#1E5678] hover:bg-[#F8FAFC]"
                     }`}
                   >
-                    <MapIcon size={13} />
+                    <MapIcon size={13} aria-hidden="true" />
                     <span>{showMap ? "Ocultar Mapa" : "Ubicar en Mapa"}</span>
                   </button>
                 </div>
               </div>
 
               {gpsError && (
-                <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px] text-red-700">
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-2.5 text-[11px] text-[#991B1B]"
+                >
                   <AlertTriangle
                     size={14}
-                    className="mt-0.5 shrink-0 text-red-600"
+                    className="mt-0.5 shrink-0 text-[#B91C1C]"
+                    aria-hidden="true"
                   />
                   <span>{gpsError}</span>
                 </div>
@@ -2747,7 +3000,7 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  <label className="mb-1 block text-[11px] font-medium text-[#475569]">
                     Latitud
                   </label>
                   <input
@@ -2763,21 +3016,21 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
                       if (gpsError) setGpsError("");
                     }}
                     placeholder="-12.046374"
-                    className={`w-full rounded-xl border bg-white px-3 py-1.5 font-mono text-xs text-slate-800 outline-none transition focus:ring-1 ${
+                    className={`w-full rounded-lg border bg-white px-3 py-1.5 font-mono text-xs text-[#0F172A] tabular-nums placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:ring-2 focus:outline-none ${
                       touched.latitud && errors.latitud
-                        ? "border-red-300 focus:border-red-500 focus:ring-red-200"
-                        : "border-slate-300 focus:border-blue-600 focus:ring-blue-600"
+                        ? "border-[#B91C1C] focus:border-[#B91C1C] focus:ring-[#B91C1C]/20"
+                        : "border-[#CBD5E1] focus:border-[#1E5678] focus:ring-[#1E5678]/20"
                     }`}
                   />
                   {touched.latitud && errors.latitud && (
-                    <p className="mt-1 text-[10px] text-red-600 font-medium">
+                    <p className="mt-1 text-[10px] font-medium text-[#B91C1C]">
                       {errors.latitud}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  <label className="mb-1 block text-[11px] font-medium text-[#475569]">
                     Longitud
                   </label>
                   <input
@@ -2793,14 +3046,14 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
                       if (gpsError) setGpsError("");
                     }}
                     placeholder="-77.042793"
-                    className={`w-full rounded-xl border bg-white px-3 py-1.5 font-mono text-xs text-slate-800 outline-none transition focus:ring-1 ${
+                    className={`w-full rounded-lg border bg-white px-3 py-1.5 font-mono text-xs text-[#0F172A] tabular-nums placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:ring-2 focus:outline-none ${
                       touched.longitud && errors.longitud
-                        ? "border-red-300 focus:border-red-500 focus:ring-red-200"
-                        : "border-slate-300 focus:border-blue-600 focus:ring-blue-600"
+                        ? "border-[#B91C1C] focus:border-[#B91C1C] focus:ring-[#B91C1C]/20"
+                        : "border-[#CBD5E1] focus:border-[#1E5678] focus:ring-[#1E5678]/20"
                     }`}
                   />
                   {touched.longitud && errors.longitud && (
-                    <p className="mt-1 text-[10px] text-red-600 font-medium">
+                    <p className="mt-1 text-[10px] font-medium text-[#B91C1C]">
                       {errors.longitud}
                     </p>
                   )}
@@ -2809,15 +3062,19 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
             </div>
 
             {/* Distritos de Cobertura (chips editables + autocompletado Nominatim) */}
-            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+            <div className="space-y-2 rounded-xl border border-[#D8E0E8] bg-[#F8FAFC] p-3.5">
               <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-bold text-slate-700">
-                  Distritos de Cobertura
+                <label className="text-xs font-semibold text-[#0F172A]">
+                  Distritos de cobertura
                 </label>
                 {detectingDistrict && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700">
-                    <Loader2 size={12} className="animate-spin" />
-                    <span>Detectando distrito...</span>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1E5678]">
+                    <Loader2
+                      size={12}
+                      className="animate-spin"
+                      aria-hidden="true"
+                    />
+                    <span>Detectando distrito…</span>
                   </span>
                 )}
               </div>
@@ -2833,20 +3090,20 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
                       handleAddDistritoInput();
                     }
                   }}
-                  placeholder="Escriba distritos (separados por coma) y pulse Enter..."
-                  className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
+                  placeholder="Escriba distritos (separados por coma) y pulse Enter…"
+                  className="flex-1 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs text-[#0F172A] placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:border-[#1E5678] focus:ring-2 focus:ring-[#1E5678]/20 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleAddDistritoInput}
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                  className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] transition-colors duration-150 hover:border-[#1E5678] hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
                 >
                   Añadir
                 </button>
               </div>
 
               {districtFeedback && (
-                <p className="text-[11px] text-slate-600">{districtFeedback}</p>
+                <p className="text-[11px] text-[#475569]">{districtFeedback}</p>
               )}
 
               {formData.distritos_cobertura.length > 0 ? (
@@ -2854,51 +3111,58 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
                   {formData.distritos_cobertura.map((distrito) => (
                     <span
                       key={distrito}
-                      className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-800"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#075985]"
                     >
                       <span>{distrito}</span>
                       <button
                         type="button"
                         onClick={() => handleRemoveDistrito(distrito)}
-                        className="rounded-full p-0.5 text-blue-600 hover:bg-blue-200/70 hover:text-blue-900 cursor-pointer"
+                        className="rounded p-0.5 text-[#1E5678] transition-colors duration-150 hover:bg-[#BAE6FD]/60 hover:text-[#081D30] cursor-pointer"
                         aria-label={`Quitar ${distrito}`}
                       >
-                        <X size={11} />
+                        <X size={11} aria-hidden="true" />
                       </button>
                     </span>
                   ))}
                 </div>
               ) : (
-                <p className="text-[11px] text-slate-400">
-                  Sin distritos asignados. Haz clic en el mapa, usa GPS o añádelos manualmente.
+                <p className="text-[11px] text-[#64748B]">
+                  Sin distritos asignados. Haz clic en el mapa, usa GPS o
+                  añádelos manualmente.
                 </p>
               )}
             </div>
 
             {/* Botones con bloqueo estricto si el formulario no es válido */}
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+            <div className="flex items-center justify-end gap-2.5 border-t border-[#D8E0E8] pt-3">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={submitting}
-                className="rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                className="rounded-lg border border-[#CBD5E1] bg-white px-4 py-2 text-xs font-semibold text-[#475569] transition-colors duration-150 hover:bg-[#F8FAFC] hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={!isFormValid || submitting}
-                className="flex items-center gap-1.5 rounded-xl bg-[#081D30] px-5 py-2.5 text-xs font-bold text-white shadow-md hover:bg-slate-800 active:scale-[0.98] transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-1.5 rounded-lg bg-[#081D30] px-4 py-2 text-xs font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#102A43] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 {submitting ? (
                   <>
-                    <Loader2 size={14} className="animate-spin" />
-                    <span>Procesando...</span>
+                    <Loader2
+                      size={14}
+                      className="animate-spin"
+                      aria-hidden="true"
+                    />
+                    <span>Procesando…</span>
                   </>
                 ) : (
                   <>
-                    <CheckCircle2 size={15} />
-                    <span>{initialData ? "Guardar Cambios" : "Registrar Entidad"}</span>
+                    <CheckCircle2 size={15} aria-hidden="true" />
+                    <span>
+                      {initialData ? "Guardar Cambios" : "Registrar Entidad"}
+                    </span>
                   </>
                 )}
               </button>
@@ -2907,31 +3171,32 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
 
           {/* Columna Derecha Expandible: Mapa Interactivo Leaflet */}
           {showMap && (
-            <div className="lg:col-span-5 flex flex-col bg-slate-50 max-h-[82vh]">
-              <div className="border-b border-slate-200 bg-white px-4 py-3">
-                <p className="text-xs font-bold text-slate-800">
-                  Selector Geográfico Interactivo
+            <div className="flex max-h-[82vh] flex-col bg-[#F8FAFC] lg:col-span-5">
+              <div className="border-b border-[#D8E0E8] bg-white px-4 py-3">
+                <p className="text-xs font-semibold text-[#0F172A]">
+                  Selector geográfico interactivo
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  Haz clic en el mapa o arrastra el marcador para fijar coordenadas y detectar el distrito automáticamente.
+                <p className="mt-0.5 text-[11px] text-[#475569]">
+                  Haz clic en el mapa o arrastra el marcador para fijar
+                  coordenadas y detectar el distrito automáticamente.
                 </p>
               </div>
-              <div className="flex-1 min-h-[340px]">
+              <div className="min-h-[340px] flex-1">
                 <EntityLocationPickerMap
                   lat={formData.latitud}
                   lng={formData.longitud}
                   onSelectCoords={handleMapSelectCoords}
                 />
               </div>
-              <div className="border-t border-slate-200 bg-white px-4 py-2.5 text-[11px] font-mono text-slate-500 flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 border-t border-[#D8E0E8] bg-white px-4 py-2.5 font-mono text-[11px] text-[#475569] tabular-nums">
                 <span>
                   {formData.latitud && formData.longitud
                     ? `${formData.latitud}, ${formData.longitud}`
                     : "Sin punto fijado"}
                 </span>
                 {detectingDistrict && (
-                  <span className="font-sans font-semibold text-blue-600">
-                    Consultando distrito...
+                  <span className="font-sans font-semibold text-[#1E5678]">
+                    Consultando distrito…
                   </span>
                 )}
               </div>
@@ -2976,7 +3241,9 @@ const NotificationModal = ({ isOpen, user, onClose, onSend }) => {
     setTouched({ titulo: true, mensaje: true });
 
     if (!isNotificationValid) {
-      setError("Complete un título de al menos 4 caracteres y un mensaje explicativo de al menos 10 caracteres.");
+      setError(
+        "Complete un título de al menos 4 caracteres y un mensaje explicativo de al menos 10 caracteres.",
+      );
       return;
     }
 
@@ -2993,20 +3260,26 @@ const NotificationModal = ({ isOpen, user, onClose, onSend }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs transition-opacity animate-in fade-in"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="notify-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#081D30]/60 p-4 backdrop-blur-[2px] animate-in fade-in"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="relative w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-200">
+      <div className="animate-modal-in relative w-full max-w-lg overflow-hidden rounded-xl border border-[#D8E0E8] bg-white shadow-[var(--shadow-modal)]">
         {/* Cabecera */}
-        <div className="flex items-center justify-between border-b border-slate-100 bg-[#081D30] px-5 py-4 text-white">
+        <div className="flex items-center justify-between bg-[#081D30] px-5 py-4 text-white">
           <div className="flex items-center gap-2.5">
-            <div className="rounded-lg bg-amber-500/30 p-2 text-amber-400 border border-amber-500/30">
-              <Bell size={20} />
+            <div className="rounded-lg border border-white/15 bg-white/10 p-2 text-white">
+              <Bell size={18} aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-sm sm:text-base font-bold tracking-tight text-white">
+              <h2
+                id="notify-modal-title"
+                className="text-sm font-semibold tracking-tight text-white sm:text-base"
+              >
                 Emitir Notificación / Advertencia
               </h2>
               <p className="text-[11px] text-slate-300">
@@ -3018,39 +3291,45 @@ const NotificationModal = ({ isOpen, user, onClose, onSend }) => {
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+            aria-label="Cerrar modal"
+            className="rounded-lg p-1.5 text-slate-300 transition-colors duration-150 hover:bg-[#102A43] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-40 cursor-pointer"
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
         {/* Contenido */}
-        <form onSubmit={handleFormSubmit} className="p-6 space-y-4">
+        <form
+          onSubmit={handleFormSubmit}
+          className="modal-scroll max-h-[84vh] space-y-4 overflow-y-auto p-6"
+        >
           {/* Ficha Destinatario */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex items-center justify-between text-xs">
-            <div>
-              <span className="text-[10px] uppercase font-bold text-slate-400 block">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-[#D8E0E8] bg-[#F8FAFC] p-3 text-xs">
+            <div className="min-w-0">
+              <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
                 Destinatario
               </span>
-              <strong className="text-slate-800 text-xs">
+              <strong className="block truncate text-xs font-semibold text-[#0F172A]">
                 {user.nombres} {user.apellidos}
               </strong>
-              <span className="block text-[11px] font-mono text-slate-500">
-                DNI {user.dni} · {user.email}
+              <span className="block truncate text-[11px] text-[#475569]">
+                <span className="font-mono tabular-nums">DNI {user.dni}</span> ·{" "}
+                {user.email}
               </span>
             </div>
             {typeof user.fiabilidad_pct === "number" && (
-              <div className="text-right">
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">
+              <div className="shrink-0 text-right">
+                <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
                   Fiabilidad
                 </span>
                 <span
-                  className={`font-mono text-sm font-bold ${user.fiabilidad_pct >= 80
-                    ? "text-emerald-700"
-                    : user.fiabilidad_pct >= 50
-                      ? "text-amber-700"
-                      : "text-red-700"
-                    }`}
+                  className={`text-sm font-bold tabular-nums ${
+                    user.fiabilidad_pct >= 80
+                      ? "text-[#065F46]"
+                      : user.fiabilidad_pct >= 50
+                        ? "text-[#92400E]"
+                        : "text-[#991B1B]"
+                  }`}
                 >
                   {user.fiabilidad_pct}%
                 </span>
@@ -3059,30 +3338,40 @@ const NotificationModal = ({ isOpen, user, onClose, onSend }) => {
           </div>
 
           {error && (
-            <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 animate-in fade-in">
-              <AlertTriangle size={15} className="shrink-0 text-red-600" />
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs text-[#991B1B] animate-in fade-in"
+            >
+              <AlertTriangle
+                size={15}
+                className="shrink-0 text-[#B91C1C]"
+                aria-hidden="true"
+              />
               <span>{error}</span>
             </div>
           )}
 
           {/* Plantillas Rápidas */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Plantillas Rápidas de Fiscalización:
+            <label className="mb-1.5 block text-xs font-semibold text-[#0F172A]">
+              Plantillas rápidas de fiscalización
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {NOTIFICATION_TEMPLATES.map((tpl) => (
                 <button
                   key={tpl.id}
                   type="button"
                   onClick={() => handleSelectTemplate(tpl)}
-                  className={`text-left rounded-xl p-2.5 text-xs font-semibold border transition cursor-pointer ${selectedTemplate === tpl.id
-                    ? "border-blue-600 bg-blue-50/70 text-blue-900 shadow-2xs"
-                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                    }`}
+                  className={`rounded-lg border p-2.5 text-left text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer ${
+                    selectedTemplate === tpl.id
+                      ? "border-[#1E5678] bg-[#F0F9FF] text-[#081D30]"
+                      : "border-[#D8E0E8] bg-white text-[#0F172A] hover:border-[#1E5678] hover:bg-[#F8FAFC]"
+                  }`}
                 >
-                  <span className="block truncate font-bold">{tpl.label}</span>
-                  <span className="text-[10px] text-slate-500 font-normal">
+                  <span className="block truncate font-semibold">
+                    {tpl.label}
+                  </span>
+                  <span className="text-[11px] font-normal text-[#475569]">
                     {tpl.tipo === "URGENTE"
                       ? "Urgente / Preventivo"
                       : tpl.tipo === "ADVERTENCIA"
@@ -3096,23 +3385,36 @@ const NotificationModal = ({ isOpen, user, onClose, onSend }) => {
 
           {/* Tipo de Notificación */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Nivel de Severidad:
+            <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+              Nivel de severidad
             </label>
             <div className="flex gap-2">
               {[
-                ["INFORMATIVO", "Informativo", "text-blue-700 border-blue-200 bg-blue-50"],
-                ["ADVERTENCIA", "Advertencia", "text-amber-800 border-amber-300 bg-amber-50"],
-                ["URGENTE", "Urgente", "text-red-700 border-red-300 bg-red-50"],
+                [
+                  "INFORMATIVO",
+                  "Informativo",
+                  "border-[#BAE6FD] bg-[#F0F9FF] text-[#075985]",
+                ],
+                [
+                  "ADVERTENCIA",
+                  "Advertencia",
+                  "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]",
+                ],
+                [
+                  "URGENTE",
+                  "Urgente",
+                  "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]",
+                ],
               ].map(([val, lbl, style]) => (
                 <button
                   key={val}
                   type="button"
                   onClick={() => setTipo(val)}
-                  className={`flex-1 rounded-lg py-1.5 text-xs font-bold border transition cursor-pointer ${tipo === val
-                    ? `${style} ring-1 ring-offset-1 ring-blue-500`
-                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                    }`}
+                  className={`flex-1 rounded-lg border py-1.5 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer ${
+                    tipo === val
+                      ? `${style} ring-2 ring-[#1E5678]/35`
+                      : "border-[#D8E0E8] bg-white text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
+                  }`}
                 >
                   {lbl}
                 </button>
@@ -3122,8 +3424,11 @@ const NotificationModal = ({ isOpen, user, onClose, onSend }) => {
 
           {/* Asunto (Validación mínima 4 caracteres) */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Asunto / Título *
+            <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+              Asunto / Título{" "}
+              <span className="text-[#B91C1C]" aria-hidden="true">
+                *
+              </span>
             </label>
             <input
               type="text"
@@ -3135,13 +3440,14 @@ const NotificationModal = ({ isOpen, user, onClose, onSend }) => {
                 if (error) setError("");
               }}
               placeholder="Asunto de la notificación (mínimo 4 caracteres)"
-              className={`w-full rounded-xl border px-3.5 py-2 text-xs text-slate-800 outline-none transition focus:ring-1 ${touched.titulo && !isTituloValid
-                ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
-                : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
-                }`}
+              className={`w-full rounded-lg border px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:ring-2 focus:outline-none ${
+                touched.titulo && !isTituloValid
+                  ? "border-[#B91C1C] bg-[#FEF2F2]/40 focus:border-[#B91C1C] focus:ring-[#B91C1C]/20"
+                  : "border-[#CBD5E1] bg-white focus:border-[#1E5678] focus:ring-[#1E5678]/20"
+              }`}
             />
             {touched.titulo && !isTituloValid && (
-              <p className="mt-1 text-[11px] text-red-600 font-medium">
+              <p className="mt-1 text-[11px] font-medium text-[#B91C1C]">
                 El título debe contener al menos 4 caracteres.
               </p>
             )}
@@ -3149,8 +3455,11 @@ const NotificationModal = ({ isOpen, user, onClose, onSend }) => {
 
           {/* Mensaje (Validación mínima 10 caracteres) */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Cuerpo del Mensaje *
+            <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+              Cuerpo del mensaje{" "}
+              <span className="text-[#B91C1C]" aria-hidden="true">
+                *
+              </span>
             </label>
             <textarea
               required
@@ -3161,42 +3470,47 @@ const NotificationModal = ({ isOpen, user, onClose, onSend }) => {
                 setMensaje(e.target.value);
                 if (error) setError("");
               }}
-              placeholder="Escriba los detalles de la notificación institucional (mínimo 10 caracteres)..."
-              className={`w-full rounded-xl border p-3 text-xs text-slate-800 outline-none leading-relaxed resize-none transition focus:ring-1 ${touched.mensaje && !isMensajeValid
-                ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
-                : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
-                }`}
+              placeholder="Escriba los detalles de la notificación institucional (mínimo 10 caracteres)…"
+              className={`w-full resize-none rounded-lg border p-3 text-xs leading-relaxed text-[#0F172A] placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:ring-2 focus:outline-none ${
+                touched.mensaje && !isMensajeValid
+                  ? "border-[#B91C1C] bg-[#FEF2F2]/40 focus:border-[#B91C1C] focus:ring-[#B91C1C]/20"
+                  : "border-[#CBD5E1] bg-white focus:border-[#1E5678] focus:ring-[#1E5678]/20"
+              }`}
             />
             {touched.mensaje && !isMensajeValid && (
-              <p className="mt-1 text-[11px] text-red-600 font-medium">
+              <p className="mt-1 text-[11px] font-medium text-[#B91C1C]">
                 El mensaje debe contener al menos 10 caracteres explicativos.
               </p>
             )}
           </div>
 
           {/* Acciones con bloqueo de botón estricto */}
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+          <div className="flex items-center justify-end gap-2.5 border-t border-[#D8E0E8] pt-3">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+              className="rounded-lg border border-[#CBD5E1] bg-white px-4 py-2 text-xs font-semibold text-[#475569] transition-colors duration-150 hover:bg-[#F8FAFC] hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={!isNotificationValid || submitting}
-              className="flex items-center gap-1.5 rounded-xl bg-[#081D30] px-5 py-2.5 text-xs font-bold text-white shadow-md hover:bg-slate-800 active:scale-[0.98] transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-1.5 rounded-lg bg-[#081D30] px-4 py-2 text-xs font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#102A43] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {submitting ? (
                 <>
-                  <RefreshCw size={14} className="animate-spin" />
-                  <span>Enviando...</span>
+                  <RefreshCw
+                    size={14}
+                    className="animate-spin"
+                    aria-hidden="true"
+                  />
+                  <span>Enviando…</span>
                 </>
               ) : (
                 <>
-                  <Send size={14} />
+                  <Send size={14} aria-hidden="true" />
                   <span>Emitir Notificación</span>
                 </>
               )}
@@ -3209,7 +3523,7 @@ const NotificationModal = ({ isOpen, user, onClose, onSend }) => {
 };
 
 /**
- * Modal de Creación de Operador Técnico con diseño B2B sobrio y validaciones institucionales.
+ * Modal de Registro de Operador Técnico con validaciones institucionales.
  */
 const CreateOperatorModal = ({ isOpen, entities, onClose, onSave }) => {
   const [formData, setFormData] = useState({
@@ -3332,7 +3646,7 @@ const CreateOperatorModal = ({ isOpen, entities, onClose, onSave }) => {
         err?.message ||
         err?.data?.error ||
         err?.data?.mensaje ||
-        "Ocurrió un error al intentar aprovisionar el operador técnico.";
+        "Ocurrió un error al intentar registrar el operador técnico.";
       setSubmitError(msg);
     } finally {
       setSubmitting(false);
@@ -3341,24 +3655,30 @@ const CreateOperatorModal = ({ isOpen, entities, onClose, onSave }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs transition-opacity animate-in fade-in"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="operator-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#081D30]/60 p-4 backdrop-blur-[2px] animate-in fade-in"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) handleClose();
       }}
     >
-      <div className="relative w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-200">
-        {/* Cabecera B2B */}
-        <div className="flex items-center justify-between border-b border-slate-100 bg-[#081D30] px-5 py-4 text-white">
+      <div className="animate-modal-in relative w-full max-w-lg overflow-hidden rounded-xl border border-[#D8E0E8] bg-white shadow-[var(--shadow-modal)]">
+        {/* Cabecera */}
+        <div className="flex items-center justify-between bg-[#081D30] px-5 py-4 text-white">
           <div className="flex items-center gap-2.5">
-            <div className="rounded-lg bg-blue-600/30 p-2 text-blue-400 border border-blue-500/30">
-              <UserPlus size={20} />
+            <div className="rounded-lg border border-white/15 bg-white/10 p-2 text-white">
+              <UserPlus size={18} aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-sm sm:text-base font-bold tracking-tight text-white">
-                Aprovisionamiento de Operador Técnico
+              <h2
+                id="operator-modal-title"
+                className="text-sm font-semibold tracking-tight text-white sm:text-base"
+              >
+                Registrar Operador Técnico
               </h2>
               <p className="text-[11px] text-slate-300">
-                Asignación de credenciales operativas e interoperabilidad institucional
+                Asigna credenciales de acceso y entidad operativa
               </p>
             </div>
           </div>
@@ -3366,35 +3686,58 @@ const CreateOperatorModal = ({ isOpen, entities, onClose, onSave }) => {
             type="button"
             onClick={handleClose}
             disabled={submitting}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+            aria-label="Cerrar modal"
+            className="rounded-lg p-1.5 text-slate-300 transition-colors duration-150 hover:bg-[#102A43] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-40 cursor-pointer"
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
         {/* Formulario */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+        <form
+          onSubmit={handleSubmit}
+          className="modal-scroll max-h-[85vh] space-y-4 overflow-y-auto p-6"
+        >
           {!hasEntities && (
-            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 animate-in fade-in">
-              <AlertTriangle size={16} className="shrink-0 text-amber-600 mt-0.5" />
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-3 text-xs text-[#92400E] animate-in fade-in"
+            >
+              <AlertTriangle
+                size={16}
+                className="mt-0.5 shrink-0 text-[#92400E]"
+                aria-hidden="true"
+              />
               <span>
-                No existen entidades públicas registradas en el sistema. Registre una entidad adscrita antes de aprovisionar un operador técnico.
+                No existen entidades públicas registradas en el sistema.
+                Registre una entidad adscrita antes de registrar un operador
+                técnico.
               </span>
             </div>
           )}
 
           {submitError && (
-            <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 animate-in fade-in">
-              <AlertTriangle size={15} className="shrink-0 text-red-600 mt-0.5" />
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs text-[#991B1B] animate-in fade-in"
+            >
+              <AlertTriangle
+                size={15}
+                className="mt-0.5 shrink-0 text-[#B91C1C]"
+                aria-hidden="true"
+              />
               <span>{submitError}</span>
             </div>
           )}
 
           {/* Nombres y Apellidos */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Nombres *
+              <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+                Nombres{" "}
+                <span className="text-[#B91C1C]" aria-hidden="true">
+                  *
+                </span>
               </label>
               <input
                 type="text"
@@ -3406,22 +3749,25 @@ const CreateOperatorModal = ({ isOpen, entities, onClose, onSave }) => {
                   if (touched.nombres) setSubmitError("");
                 }}
                 placeholder="Ej. Carlos Alberto"
-                className={`w-full rounded-xl border px-3.5 py-2 text-xs text-slate-800 outline-none transition focus:ring-1 ${
+                className={`w-full rounded-lg border px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:ring-2 focus:outline-none ${
                   touched.nombres && errors.nombres
-                    ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
-                    : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
+                    ? "border-[#B91C1C] bg-[#FEF2F2]/40 focus:border-[#B91C1C] focus:ring-[#B91C1C]/20"
+                    : "border-[#CBD5E1] bg-white focus:border-[#1E5678] focus:ring-[#1E5678]/20"
                 }`}
               />
               {touched.nombres && errors.nombres && (
-                <p className="mt-1 text-[11px] text-red-600 font-medium">
+                <p className="mt-1 text-[11px] font-medium text-[#B91C1C]">
                   {errors.nombres}
                 </p>
               )}
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Apellidos *
+              <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+                Apellidos{" "}
+                <span className="text-[#B91C1C]" aria-hidden="true">
+                  *
+                </span>
               </label>
               <input
                 type="text"
@@ -3429,18 +3775,21 @@ const CreateOperatorModal = ({ isOpen, entities, onClose, onSave }) => {
                 value={formData.apellidos}
                 onBlur={() => handleBlur("apellidos")}
                 onChange={(e) => {
-                  setFormData((prev) => ({ ...prev, apellidos: e.target.value }));
+                  setFormData((prev) => ({
+                    ...prev,
+                    apellidos: e.target.value,
+                  }));
                   if (touched.apellidos) setSubmitError("");
                 }}
                 placeholder="Ej. Mendoza Ramos"
-                className={`w-full rounded-xl border px-3.5 py-2 text-xs text-slate-800 outline-none transition focus:ring-1 ${
+                className={`w-full rounded-lg border px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:ring-2 focus:outline-none ${
                   touched.apellidos && errors.apellidos
-                    ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
-                    : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
+                    ? "border-[#B91C1C] bg-[#FEF2F2]/40 focus:border-[#B91C1C] focus:ring-[#B91C1C]/20"
+                    : "border-[#CBD5E1] bg-white focus:border-[#1E5678] focus:ring-[#1E5678]/20"
                 }`}
               />
               {touched.apellidos && errors.apellidos && (
-                <p className="mt-1 text-[11px] text-red-600 font-medium">
+                <p className="mt-1 text-[11px] font-medium text-[#B91C1C]">
                   {errors.apellidos}
                 </p>
               )}
@@ -3449,8 +3798,11 @@ const CreateOperatorModal = ({ isOpen, entities, onClose, onSave }) => {
 
           {/* DNI Institucional */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              DNI (8 dígitos) *
+            <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+              DNI (8 dígitos){" "}
+              <span className="text-[#B91C1C]" aria-hidden="true">
+                *
+              </span>
             </label>
             <input
               type="text"
@@ -3465,14 +3817,14 @@ const CreateOperatorModal = ({ isOpen, entities, onClose, onSave }) => {
                 if (touched.dni) setSubmitError("");
               }}
               placeholder="Ej. 45678901"
-              className={`w-full rounded-xl border px-3.5 py-2 text-xs font-mono font-bold text-slate-800 outline-none transition focus:ring-1 ${
+              className={`w-full rounded-lg border px-3 py-2 font-mono text-xs font-semibold text-[#0F172A] tabular-nums placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:ring-2 focus:outline-none ${
                 touched.dni && errors.dni
-                  ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
-                  : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
+                  ? "border-[#B91C1C] bg-[#FEF2F2]/40 focus:border-[#B91C1C] focus:ring-[#B91C1C]/20"
+                  : "border-[#CBD5E1] bg-white focus:border-[#1E5678] focus:ring-[#1E5678]/20"
               }`}
             />
             {touched.dni && errors.dni && (
-              <p className="mt-1 text-[11px] text-red-600 font-medium">
+              <p className="mt-1 text-[11px] font-medium text-[#B91C1C]">
                 {errors.dni}
               </p>
             )}
@@ -3480,12 +3832,16 @@ const CreateOperatorModal = ({ isOpen, entities, onClose, onSave }) => {
 
           {/* Correo Institucional */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Correo Institucional *
+            <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+              Correo institucional{" "}
+              <span className="text-[#B91C1C]" aria-hidden="true">
+                *
+              </span>
             </label>
             <input
               type="email"
               required
+              spellCheck={false}
               value={formData.email}
               onBlur={() => handleBlur("email")}
               onChange={(e) => {
@@ -3493,14 +3849,14 @@ const CreateOperatorModal = ({ isOpen, entities, onClose, onSave }) => {
                 if (touched.email) setSubmitError("");
               }}
               placeholder="operaciones.miraflores@munimiraflores.gob.pe"
-              className={`w-full rounded-xl border px-3.5 py-2 text-xs text-slate-800 outline-none transition focus:ring-1 ${
+              className={`w-full rounded-lg border px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:ring-2 focus:outline-none ${
                 touched.email && errors.email
-                  ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
-                  : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
+                  ? "border-[#B91C1C] bg-[#FEF2F2]/40 focus:border-[#B91C1C] focus:ring-[#B91C1C]/20"
+                  : "border-[#CBD5E1] bg-white focus:border-[#1E5678] focus:ring-[#1E5678]/20"
               }`}
             />
             {touched.email && errors.email && (
-              <p className="mt-1 text-[11px] text-red-600 font-medium">
+              <p className="mt-1 text-[11px] font-medium text-[#B91C1C]">
                 {errors.email}
               </p>
             )}
@@ -3508,8 +3864,11 @@ const CreateOperatorModal = ({ isOpen, entities, onClose, onSave }) => {
 
           {/* Contraseña Temporal */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Contraseña Temporal (mínimo 6 caracteres) *
+            <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+              Contraseña temporal (mínimo 6 caracteres){" "}
+              <span className="text-[#B91C1C]" aria-hidden="true">
+                *
+              </span>
             </label>
             <div className="relative">
               <input
@@ -3518,27 +3877,38 @@ const CreateOperatorModal = ({ isOpen, entities, onClose, onSave }) => {
                 value={formData.password}
                 onBlur={() => handleBlur("password")}
                 onChange={(e) => {
-                  setFormData((prev) => ({ ...prev, password: e.target.value }));
+                  setFormData((prev) => ({
+                    ...prev,
+                    password: e.target.value,
+                  }));
                   if (touched.password) setSubmitError("");
                 }}
                 placeholder="••••••••"
-                className={`w-full rounded-xl border py-2 pl-3.5 pr-10 text-xs text-slate-800 outline-none transition focus:ring-1 ${
+                className={`w-full rounded-lg border py-2 pl-3 pr-10 text-xs text-[#0F172A] placeholder:text-[#64748B] transition-[border-color,box-shadow] duration-150 focus:ring-2 focus:outline-none ${
                   touched.password && errors.password
-                    ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
-                    : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
+                    ? "border-[#B91C1C] bg-[#FEF2F2]/40 focus:border-[#B91C1C] focus:ring-[#B91C1C]/20"
+                    : "border-[#CBD5E1] bg-white focus:border-[#1E5678] focus:ring-[#1E5678]/20"
                 }`}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 transition cursor-pointer"
-                title={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
+                aria-label={
+                  showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
+                }
+                aria-pressed={showPassword}
+                title={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#64748B] transition-colors duration-150 hover:bg-[#F8FAFC] hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] cursor-pointer"
               >
-                {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                {showPassword ? (
+                  <EyeOff size={15} aria-hidden="true" />
+                ) : (
+                  <Eye size={15} aria-hidden="true" />
+                )}
               </button>
             </div>
             {touched.password && errors.password && (
-              <p className="mt-1 text-[11px] text-red-600 font-medium">
+              <p className="mt-1 text-[11px] font-medium text-[#B91C1C]">
                 {errors.password}
               </p>
             )}
@@ -3546,8 +3916,11 @@ const CreateOperatorModal = ({ isOpen, entities, onClose, onSave }) => {
 
           {/* Entidad Pública Asignada */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Entidad Pública Asignada *
+            <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+              Entidad pública asignada{" "}
+              <span className="text-[#B91C1C]" aria-hidden="true">
+                *
+              </span>
             </label>
             <div className="relative">
               <select
@@ -3556,20 +3929,27 @@ const CreateOperatorModal = ({ isOpen, entities, onClose, onSave }) => {
                 value={formData.entidad_id}
                 onBlur={() => handleBlur("entidad_id")}
                 onChange={(e) => {
-                  setFormData((prev) => ({ ...prev, entidad_id: e.target.value }));
+                  setFormData((prev) => ({
+                    ...prev,
+                    entidad_id: e.target.value,
+                  }));
                   if (touched.entidad_id) setSubmitError("");
                 }}
-                className={`w-full appearance-none rounded-xl border py-2 pl-3.5 pr-9 text-xs text-slate-800 outline-none transition focus:ring-1 cursor-pointer disabled:bg-slate-100 disabled:cursor-not-allowed ${
+                className={`w-full appearance-none rounded-lg border py-2 pl-3 pr-9 text-xs text-[#0F172A] transition-[border-color,box-shadow] duration-150 focus:ring-2 focus:outline-none cursor-pointer disabled:bg-[#F8FAFC] disabled:text-[#64748B] disabled:cursor-not-allowed ${
                   touched.entidad_id && errors.entidad_id
-                    ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
-                    : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
+                    ? "border-[#B91C1C] bg-[#FEF2F2]/40 focus:border-[#B91C1C] focus:ring-[#B91C1C]/20"
+                    : "border-[#CBD5E1] bg-white focus:border-[#1E5678] focus:ring-[#1E5678]/20"
                 }`}
               >
                 <option value="">-- Seleccione una entidad adscrita --</option>
                 {entities.map((ent) => {
                   const idVal = ent.id ?? ent._id;
                   const sigla = ent.sigla || ent.acronym || "ENT";
-                  const nombre = ent.nombre_oficial || ent.nombre || ent.name || "Entidad Pública";
+                  const nombre =
+                    ent.nombre_oficial ||
+                    ent.nombre ||
+                    ent.name ||
+                    "Entidad Pública";
                   const isActiva = ent.activa !== false;
                   return (
                     <option key={idVal} value={idVal} disabled={!isActiva}>
@@ -3578,41 +3958,45 @@ const CreateOperatorModal = ({ isOpen, entities, onClose, onSave }) => {
                   );
                 })}
               </select>
-              <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
-                <ChevronDown size={14} />
+              <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B]">
+                <ChevronDown size={14} aria-hidden="true" />
               </div>
             </div>
             {touched.entidad_id && errors.entidad_id && (
-              <p className="mt-1 text-[11px] text-red-600 font-medium">
+              <p className="mt-1 text-[11px] font-medium text-[#B91C1C]">
                 {errors.entidad_id}
               </p>
             )}
           </div>
 
           {/* Footer de Acciones */}
-          <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
+          <div className="flex items-center justify-end gap-2.5 border-t border-[#D8E0E8] pt-4">
             <button
               type="button"
               onClick={handleClose}
               disabled={submitting}
-              className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer disabled:opacity-50"
+              className="rounded-lg border border-[#CBD5E1] bg-white px-4 py-2 text-xs font-semibold text-[#475569] transition-colors duration-150 hover:bg-[#F8FAFC] hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] disabled:opacity-50 cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={submitting || !isFormValid}
-              className="flex items-center gap-2 rounded-xl bg-[#081D30] px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-slate-800 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-1.5 rounded-lg bg-[#081D30] px-4 py-2 text-xs font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#102A43] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {submitting ? (
                 <>
-                  <Loader2 size={14} className="animate-spin" />
-                  <span>Aprovisionando...</span>
+                  <Loader2
+                    size={14}
+                    className="animate-spin"
+                    aria-hidden="true"
+                  />
+                  <span>Registrando…</span>
                 </>
               ) : (
                 <>
-                  <UserPlus size={14} />
-                  <span>Aprovisionar Operador</span>
+                  <UserPlus size={14} aria-hidden="true" />
+                  <span>Registrar Operador</span>
                 </>
               )}
             </button>

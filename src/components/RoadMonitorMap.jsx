@@ -1,14 +1,15 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { Loader2, LocateFixed } from "lucide-react";
 import { INCIDENT_STATUS } from "../services/incidentService";
 
 const STATUS_MARKER_COLORS = {
-  REGISTRADO: { bg: "#475569", border: "#1e293b", ring: "rgba(71,85,105,0.28)" },
-  EVALUACION: { bg: "#d97706", border: "#92400e", ring: "rgba(217,119,6,0.28)" },
-  REPARACION: { bg: "#2563eb", border: "#1e40af", ring: "rgba(37,99,235,0.28)" },
-  RESUELTO: { bg: "#059669", border: "#065f46", ring: "rgba(5,150,105,0.28)" },
-  DESESTIMADO: { bg: "#e11d48", border: "#9f1239", ring: "rgba(225,29,72,0.25)" },
+  REGISTRADO: { bg: "#475569", border: "#1E293B", ring: "rgba(71,85,105,0.26)" },
+  EVALUACION: { bg: "#D97706", border: "#92400E", ring: "rgba(217,119,6,0.26)" },
+  REPARACION: { bg: "#1E5678", border: "#16425E", ring: "rgba(30,86,120,0.28)" },
+  RESUELTO: { bg: "#059669", border: "#065F46", ring: "rgba(5,150,105,0.26)" },
+  DESESTIMADO: { bg: "#B91C1C", border: "#991B1B", ring: "rgba(185,28,28,0.24)" },
 };
 
 const createUserIcon = () =>
@@ -28,17 +29,17 @@ const createUserIcon = () =>
           width: 24px;
           height: 24px;
           border-radius: 9999px;
-          background: rgba(37, 99, 235, 0.32);
-          border: 1.5px solid rgba(37, 99, 235, 0.6);
+          background: rgba(30, 86, 120, 0.24);
+          border: 1.5px solid rgba(30, 86, 120, 0.6);
         "></span>
         <span style="
           position: relative;
           width: 12px;
           height: 12px;
           border-radius: 9999px;
-          background: #1d4ed8;
+          background: #1E5678;
           border: 2.5px solid #ffffff;
-          box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+          box-shadow: 0 2px 6px rgba(8,29,48,0.35);
         "></span>
       </div>
     `,
@@ -62,14 +63,14 @@ const createIncidentIcon = (status, isSelected = false) => {
         border-radius: 9999px;
         background: ${palette.bg};
         border: ${isSelected ? "3px solid #081D30" : "2.5px solid #ffffff"};
-        box-shadow: 0 0 0 ${isSelected ? "6px" : "4px"} ${palette.ring}, 0 3px 8px rgba(15,23,42,0.38);
+        box-shadow: 0 0 0 ${isSelected ? "6px" : "4px"} ${palette.ring}, 0 3px 8px rgba(8,29,48,0.32);
         display: flex;
         align-items: center;
         justify-content: center;
         color: #ffffff;
-        font-weight: 800;
+        font-weight: 700;
         font-size: ${isSelected ? "13px" : "11px"};
-        font-family: system-ui, -apple-system, sans-serif;
+        font-family: Inter, system-ui, -apple-system, sans-serif;
       ">
         !
       </div>
@@ -87,6 +88,8 @@ export const RoadMonitorMap = ({
   selectedIncidentId = null,
   onSelectIncident,
   onChangeReferenceLocation,
+  onRequestGeolocation,
+  isLocating = false,
   heightClass = "h-72 md:h-96",
 }) => {
   const mapContainerRef = useRef(null);
@@ -152,19 +155,19 @@ export const RoadMonitorMap = ({
     });
 
     userMarker.bindPopup(
-      `<div style="font-family: system-ui, sans-serif; font-size: 12px; line-height: 1.4;">
+      `<div style="font-family: Inter, system-ui, sans-serif; font-size: 12px; line-height: 1.4;">
         <strong style="color: #081D30; display: block;">Tu ubicación de referencia</strong>
-        <span style="color: #64748b; font-family: monospace; font-size: 11px;">${lat.toFixed(5)}, ${lng.toFixed(5)}</span>
-        <span style="display: block; color: #2563eb; font-size: 11px; margin-top: 2px;">Radio de búsqueda: ${radiusKm} km</span>
+        <span style="color: #475569; font-family: 'JetBrains Mono', monospace; font-size: 11px;">${lat.toFixed(5)}, ${lng.toFixed(5)}</span>
+        <span style="display: block; color: #1E5678; font-size: 11px; margin-top: 2px;">Radio de búsqueda: ${radiusKm} km</span>
       </div>`
     );
 
     const radiusCircle = L.circle([lat, lng], {
       radius: radiusKm * 1000,
-      color: "#2563eb",
+      color: "#1E5678",
       weight: 1.5,
       opacity: 0.55,
-      fillColor: "#3b82f6",
+      fillColor: "#1E5678",
       fillOpacity: 0.08,
       interactive: false,
     });
@@ -206,10 +209,10 @@ export const RoadMonitorMap = ({
       });
 
       const popupContent = `
-        <div style="font-family: system-ui, sans-serif; min-width: 190px; max-width: 240px;">
+        <div style="font-family: Inter, system-ui, sans-serif; min-width: 190px; max-width: 240px;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px;">
-            <span style="font-family: monospace; font-size: 10px; font-weight: 700; color: #475569;">${incident.ticketNumber || ""}</span>
-            <span style="font-size: 10px; font-weight: 700; color: #0f172a; background: #f1f5f9; padding: 1px 6px; border-radius: 4px;">${statusMeta.label}</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; color: #475569;">${incident.ticketNumber || ""}</span>
+            <span style="font-size: 10px; font-weight: 600; color: #0F172A; background: #F1F5F9; padding: 1px 6px; border-radius: 4px;">${statusMeta.label}</span>
           </div>
           <p style="margin: 0 0 4px; font-size: 12px; font-weight: 700; color: #081D30;">
             ${incident.categoryName || "Incidente Vial"}
@@ -219,7 +222,7 @@ export const RoadMonitorMap = ({
           </p>
           ${
             distText
-              ? `<p style="margin: 0; font-size: 11px; font-weight: 700; color: #2563eb;">📍 ${distText} de tu ubicación</p>`
+              ? `<p style="margin: 0; font-size: 11px; font-weight: 600; color: #1E5678;">Distancia: ${distText}</p>`
               : ""
           }
         </div>
@@ -240,34 +243,71 @@ export const RoadMonitorMap = ({
   }, [incidents, selectedIncidentId, onSelectIncident]);
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-slate-300 bg-slate-100 shadow-xs">
-      <div ref={mapContainerRef} className={`w-full ${heightClass} z-0`} />
+    <div className="relative overflow-hidden rounded-xl border border-[#D8E0E8] bg-[#F8FAFC]">
+      <div className="relative">
+        <div ref={mapContainerRef} className={`w-full ${heightClass} z-0`} />
+
+        {onRequestGeolocation && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onRequestGeolocation();
+            }}
+            disabled={isLocating}
+            aria-label="Centrar en mi ubicación"
+            title={isLocating ? "Obteniendo GPS…" : "Usar mi ubicación GPS"}
+            className="absolute right-2.5 top-2.5 z-[400] flex h-9 w-9 items-center justify-center rounded-lg border border-[#CBD5E1] bg-white text-[#081D30] shadow-[var(--shadow-popover)] transition-[background-color,color,transform] duration-150 hover:bg-[#F8FAFC] hover:text-[#1E5678] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5678] disabled:opacity-60 cursor-pointer"
+          >
+            {isLocating ? (
+              <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <LocateFixed size={16} aria-hidden="true" />
+            )}
+          </button>
+        )}
+      </div>
 
       {/* Leyenda compacta de estados sobre el mapa */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white/95 px-3 py-2 text-[10px] text-slate-600">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-1 font-semibold">
-            <span className="h-2.5 w-2.5 rounded-full bg-blue-700 ring-2 ring-blue-200" />
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#D8E0E8] bg-white px-3 py-2 text-[10px] text-[#475569]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="inline-flex items-center gap-1 font-semibold text-[#0F172A]">
+            <span
+              className="h-2.5 w-2.5 rounded-full bg-[#1E5678] ring-2 ring-[#1E5678]/25"
+              aria-hidden="true"
+            />
             Tu ubicación
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full bg-slate-600" />
+            <span
+              className="h-2.5 w-2.5 rounded-full bg-[#475569]"
+              aria-hidden="true"
+            />
             Registrado
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-600" />
-            En Evaluación
+            <span
+              className="h-2.5 w-2.5 rounded-full bg-[#D97706]"
+              aria-hidden="true"
+            />
+            Evaluación
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full bg-blue-600" />
-            En Reparación
+            <span
+              className="h-2.5 w-2.5 rounded-full bg-[#1E5678]"
+              aria-hidden="true"
+            />
+            Reparación
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
+            <span
+              className="h-2.5 w-2.5 rounded-full bg-[#059669]"
+              aria-hidden="true"
+            />
             Resuelto
           </span>
         </div>
-        <span className="text-[10px] text-slate-400">
+        <span className="text-[10px] text-[#64748B]">
           Toque un marcador o punto del mapa para inspeccionar
         </span>
       </div>
