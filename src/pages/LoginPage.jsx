@@ -1,8 +1,7 @@
 import { useState, useRef, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import {
-  getDemoAccounts,
   registerCitizen,
   consultarDniDecolecta,
 } from "../services/authServices";
@@ -17,11 +16,25 @@ import {
   BadgeCheck,
   KeyRound,
   ArrowLeft,
-  Sparkles,
-  X,
   Search,
   XCircle,
 } from "lucide-react";
+
+const isRouteAllowedForRole = (role, pathname) => {
+  if (!pathname || pathname === "/login") return false;
+  if (role === "SUPER_ADMIN") {
+    return pathname === "/admin/dashboard" || pathname.startsWith("/admin/");
+  }
+  if (role === "OPERADOR_ENTIDAD") {
+    return (
+      pathname === "/entidad/dashboard" || pathname.startsWith("/entidad/")
+    );
+  }
+  return (
+    pathname === "/" ||
+    (!pathname.startsWith("/admin") && !pathname.startsWith("/entidad"))
+  );
+};
 
 const isPasswordStrong = (pass) =>
   pass.length >= 8 &&
@@ -57,32 +70,20 @@ export const LoginPage = () => {
 
   const [error, setError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isDemoOpen, setIsDemoOpen] = useState(false);
-  const demoRef = useRef(null);
 
   const contentRef = useRef(null);
   const [containerHeight, setContainerHeight] = useState("auto");
 
-  const { login, completar2FA, cancelar2FA } = useAuth();
+  const { login, completar2FA, cancelar2FA, sessionNotice, clearSessionNotice } =
+    useAuth();
   const navigate = useNavigate();
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (demoRef.current && !demoRef.current.contains(event.target)) {
-        setIsDemoOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, []);
+  const location = useLocation();
 
   useEffect(() => {
     if (contentRef.current) {
       setContainerHeight(`${contentRef.current.scrollHeight}px`);
     }
-  }, [mode, dniNotFound, touchedFields, registration.name, error]);
+  }, [mode, dniNotFound, touchedFields, registration.name, error, sessionNotice]);
 
   const markTouched = (field) => {
     setTouchedFields((prev) =>
@@ -192,6 +193,15 @@ export const LoginPage = () => {
 
   const handleRedirectByRole = (user) => {
     const role = user?.role || user?.rol;
+    const fromLocation = location.state?.from;
+    const fromPathname = fromLocation?.pathname;
+
+    if (fromPathname && isRouteAllowedForRole(role, fromPathname)) {
+      const target = `${fromPathname}${fromLocation.search || ""}${fromLocation.hash || ""}`;
+      navigate(target, { replace: true });
+      return;
+    }
+
     if (role === "SUPER_ADMIN") {
       navigate("/admin/dashboard", { replace: true });
     } else if (role === "OPERADOR_ENTIDAD") {
@@ -204,12 +214,14 @@ export const LoginPage = () => {
   const changeMode = (nextMode) => {
     setMode(nextMode);
     setError(null);
+    clearSessionNotice?.();
     setDniNotFound(false);
   };
 
   const handleLogin = async (event) => {
     event.preventDefault();
     setError(null);
+    clearSessionNotice?.();
     if (!identifier || !password) {
       return setError("Todos los campos son obligatorios.");
     }
@@ -306,46 +318,12 @@ export const LoginPage = () => {
       if (loginRes?.requiere2FA) {
         setMode("2fa");
       } else {
-        navigate("/", { replace: true });
+        handleRedirectByRole(loginRes);
       }
     } catch (err) {
       setError(err.message || "No fue posible crear la cuenta.");
     } finally {
       setIsSubmitting(false);
-    }
-  };
-
-  const setQuickAccount = (account) => {
-    setIdentifier(account.id);
-    setPassword(account.pass);
-    setError(null);
-  };
-
-  const handleSelectDemoAccount = (account) => {
-    if (mode !== "login") {
-      setMode("login");
-    }
-    setQuickAccount(account);
-    setIsDemoOpen(false);
-  };
-
-  const getRoleBadge = (role) => {
-    switch (role) {
-      case "SUPER_ADMIN":
-        return {
-          label: "Admin",
-          className: "border-purple-200 bg-purple-50 text-purple-700",
-        };
-      case "OPERADOR_ENTIDAD":
-        return {
-          label: "Operador",
-          className: "border-blue-200 bg-blue-50 text-blue-700",
-        };
-      default:
-        return {
-          label: "Ciudadano",
-          className: "border-emerald-200 bg-emerald-50 text-emerald-700",
-        };
     }
   };
 
@@ -413,6 +391,13 @@ export const LoginPage = () => {
             </h2>
           )}
         </div>
+
+        {sessionNotice && !error && (
+          <div className="mb-4 flex gap-2 rounded border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+            <AlertCircle size={16} className="shrink-0 text-amber-600" />
+            <span>{sessionNotice}</span>
+          </div>
+        )}
 
         {error && (
           <div className="mb-4 flex gap-2 rounded border border-red-200 bg-red-50 p-3 text-xs text-red-700">
@@ -683,76 +668,6 @@ export const LoginPage = () => {
             )}
           </div>
         </div>
-      </div>
-
-      {/* FLOATING ACTION BUTTON (FAB) PARA CUENTAS DEMO */}
-      <div
-        ref={demoRef}
-        onMouseEnter={() => setIsDemoOpen(true)}
-        className="fixed bottom-6 right-6 z-40 flex flex-col items-end"
-      >
-        {isDemoOpen && (
-          <div className="animate-popover mb-3 w-64 sm:w-72 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xl">
-            <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2">
-              <div className="flex items-center gap-1.5">
-                <Sparkles size={15} className="text-amber-500" />
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Cuentas de Prueba
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsDemoOpen(false)}
-                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
-                title="Cerrar"
-              >
-                <X size={14} />
-              </button>
-            </div>
-
-            <p className="mb-2 text-[11px] text-slate-500">
-              Seleccione una cuenta para autocompletar credenciales:
-            </p>
-
-            <div className="space-y-1.5">
-              {getDemoAccounts().map((account) => {
-                const badge = getRoleBadge(account.role);
-                return (
-                  <button
-                    key={account.id}
-                    type="button"
-                    onClick={() => handleSelectDemoAccount(account)}
-                    className="group flex w-full flex-col rounded-lg border border-slate-100 bg-slate-50/70 p-2 text-left transition hover:border-slate-300 hover:bg-slate-100 cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="truncate text-xs font-bold text-slate-700 group-hover:text-blue-600">
-                        {account.label}
-                      </span>
-                      <span
-                        className={`shrink-0 rounded-full border px-1.5 py-0.2 text-[10px] font-semibold ${badge.className}`}
-                      >
-                        {badge.label}
-                      </span>
-                    </div>
-                    <span className="mt-0.5 truncate text-[11px] text-slate-400">
-                      {account.id}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <button
-          type="button"
-          onClick={() => setIsDemoOpen((prev) => !prev)}
-          className="flex items-center gap-2 rounded-full border border-slate-700 bg-[#081D30] px-4 py-2.5 text-xs font-semibold text-white shadow-xl transition-all duration-200 hover:bg-slate-800 hover:shadow-2xl cursor-pointer"
-          title="Cuentas Demo para Evaluación"
-        >
-          <Sparkles size={16} className="text-amber-400" />
-          <span>Cuentas Demo</span>
-        </button>
       </div>
     </div>
   );

@@ -36,7 +36,6 @@ export const getUserInitials = (user) => {
   if (parts.length === 2) {
     return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
   }
-  // Para nombres compuestos (ej. 3 o 4 palabras: PrimerNombre SegundoNombre PrimerApellido SegundoApellido)
   const firstApellidoIndex = parts.length >= 4 ? 2 : 1;
   return `${parts[0][0]}${parts[firstApellidoIndex][0]}`.toUpperCase();
 };
@@ -94,7 +93,7 @@ export const normalizeUser = (user) => {
     entityName: user.entidad_nombre || user.entityName || null,
     jurisdiction: user.jurisdiccion || user.jurisdiction || null,
     dos_pasos_activo: Boolean(
-      user.dos_pasos_activo ?? user.dosPasosActivo ?? user.twoFactorEnabled
+      user.dos_pasos_activo ?? user.dosPasosActivo ?? user.twoFactorEnabled,
     ),
   };
 };
@@ -148,20 +147,12 @@ export const verify2FA = async (tokenTemporal, codigo) => {
 /**
  * Solicita la configuración de autenticación en dos pasos (2FA).
  * Realiza una llamada autenticada POST /api/auth/2fa/configurar.
- * Retorna { secreto, uri, qr, mensaje }.
+ * Retorna { secreto, uri, qr, mensaje } sin persistir la semilla en localStorage.
  */
 export const setup2FA = async () => {
   const data = await apiFetch("/api/auth/2fa/configurar", {
     method: "POST",
   });
-
-  if (data?.secreto) {
-    try {
-      localStorage.setItem("via_alerta_2fa_secret", data.secreto);
-    } catch (e) {
-      console.error("Error al persistir semilla Base32:", e);
-    }
-  }
 
   return {
     secreto: data?.secreto,
@@ -174,8 +165,6 @@ export const setup2FA = async () => {
 
 /**
  * Envía el primer código TOTP de 6 dígitos para consolidar y activar 2FA.
- * Realiza una llamada autenticada POST /api/auth/2fa/activar enviando { codigo: String(codigo).trim() }.
- * Retorna la respuesta del backend y actualiza el objeto en localStorage fijando dos_pasos_activo = true.
  */
 export const activate2FA = async (codigo) => {
   const data = await apiFetch("/api/auth/2fa/activar", {
@@ -201,9 +190,6 @@ export const activate2FA = async (codigo) => {
 
 /**
  * Desactiva la autenticación en dos pasos (2FA).
- * Realiza una llamada autenticada POST /api/auth/2fa/desactivar enviando el código TOTP de 6 dígitos.
- * Actualiza el objeto en localStorage (via_alerta_user) fijando dos_pasos_activo = false.
- * Retorna la respuesta del backend.
  */
 export const disable2FA = async (codigo) => {
   const data = await apiFetch("/api/auth/2fa/desactivar", {
@@ -220,7 +206,6 @@ export const disable2FA = async (codigo) => {
       parsed.dos_pasos_activo = false;
       localStorage.setItem("via_alerta_user", JSON.stringify(parsed));
     }
-    localStorage.removeItem("via_alerta_2fa_secret");
   } catch (err) {
     console.error("Error al actualizar dos_pasos_activo en localStorage:", err);
   }
@@ -248,7 +233,6 @@ export const registerCitizen = async ({
       nombres = parts[0];
       apellidosFinal = parts[1];
     } else if (parts.length >= 3) {
-      // Asumir los últimos 2 tokens como apellidos paterno y materno
       nombres = parts.slice(0, parts.length - 2).join(" ");
       apellidosFinal = parts.slice(parts.length - 2).join(" ");
     }
@@ -280,48 +264,14 @@ export const getProfile = async () => {
 };
 
 /**
- * Cuentas demo de referencia rápida para facilitar pruebas en el login.
- */
-export const getDemoAccounts = () => [
-  {
-    label: "Ciudadano (Sin 2FA)",
-    id: "ciudadano@correo.pe",
-    pass: "Password123!",
-    role: "CIUDADANO",
-  },
-  {
-    label: "Operador MML",
-    id: "operaciones@mml.gob.pe",
-    pass: "Password123!",
-    role: "OPERADOR_ENTIDAD",
-  },
-  {
-    label: "Operador Sedapal",
-    id: "operaciones@sedapal.com.pe",
-    pass: "Password123!",
-    role: "OPERADOR_ENTIDAD",
-  },
-  {
-    label: "Super Admin",
-    id: "admin@viaalerta.gob.pe",
-    pass: "Password123!",
-    role: "SUPER_ADMIN",
-  },
-];
-
-/**
  * Consulta información de un DNI mediante el proxy del backend (/api/auth/reniec/:dni).
- * Evita bloqueos CORS y maneja errores de forma resiliente.
- * @param {string} dni - Número de documento de 8 dígitos.
- * @returns {Promise<{ dni: string, nombres?: string, apellidos?: string, nombreCompleto?: string } | null>}
  */
 export const consultarDniDecolecta = async (dni) => {
   try {
     const data = await apiFetch(`/api/auth/reniec/${dni}`);
-    return data; // { dni, nombres, apellidos, nombreCompleto }
+    return data;
   } catch (err) {
     console.warn("Consulta de DNI no disponible:", err.message);
     return null;
   }
 };
-

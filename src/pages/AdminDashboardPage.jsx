@@ -1,6 +1,10 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 import { useAuth } from "../context/AuthContext";
 import { Security2FAModal } from "../components/Security2FAModal";
+import { getUserInitials } from "../services/authServices";
+import { getUbicacionYJurisdiccion } from "../services/incidentService";
 import {
   getMetricasAdmin,
   getUsuariosAdmin,
@@ -36,6 +40,7 @@ import {
   Mail,
   Phone,
   MapPin,
+  Map as MapIcon,
   ShieldCheck,
   RefreshCw,
   ChevronLeft,
@@ -47,118 +52,75 @@ import {
   EyeOff,
 } from "lucide-react";
 
-// Datos de contingencia inicial para garantizar operatividad continua
-const FALLBACK_ENTITIES = [
-  {
-    id: "ENT-MML-001",
-    nombre: "Municipalidad Metropolitana de Lima",
-    name: "Municipalidad Metropolitana de Lima",
-    sigla: "MML",
-    acronym: "MML",
-    ruc: "20131380951",
-    tipo: "MUNICIPALIDAD",
-    jurisdiccion: "Vialidad Urbana y Redes Metropolitanas - Cercado",
-    jurisdiction: "Vialidad Urbana y Redes Metropolitanas - Cercado",
-    email: "operaciones@mml.gob.pe",
-    telefono: "(01) 632-1300",
-    phone: "(01) 632-1300",
-    activa: true,
-  },
-  {
-    id: "ENT-SEDAPAL-002",
-    nombre: "Servicio de Agua Potable y Alcantarillado de Lima",
-    name: "Servicio de Agua Potable y Alcantarillado de Lima",
-    sigla: "SEDAPAL",
-    acronym: "SEDAPAL",
-    ruc: "20100152356",
-    tipo: "EMPRESA_ESTATAL",
-    jurisdiccion: "Redes Matrices de Agua Potable y Alcantarillado",
-    jurisdiction: "Redes Matrices de Agua Potable y Alcantarillado",
-    email: "operaciones@sedapal.com.pe",
-    telefono: "(01) 317-8000",
-    phone: "(01) 317-8000",
-    activa: true,
-  },
-];
+const normalizeDistritosList = (raw) => {
+  if (Array.isArray(raw)) {
+    return raw.map((d) => String(d).trim()).filter(Boolean);
+  }
+  if (typeof raw === "string") {
+    return raw
+      .split(",")
+      .map((d) => d.trim())
+      .filter(Boolean);
+  }
+  return [];
+};
 
-const FALLBACK_USERS = [
-  {
-    id: "USR-001",
-    dni: "71234567",
-    nombres: "Juan Carlos",
-    apellidos: "Pérez Ramos",
-    email: "ciudadano@correo.pe",
-    rol: "CIUDADANO",
-    activo: true,
-    fiabilidad_pct: 94,
-    total_reportes: 12,
-    reportes_desestimados: 0,
-    reportes_resueltos: 9,
-  },
-  {
-    id: "USR-002",
-    dni: "45678901",
-    nombres: "María Elena",
-    apellidos: "Gómez Flores",
-    email: "maria.gomez@gmail.com",
-    rol: "CIUDADANO",
-    activo: true,
-    fiabilidad_pct: 68,
-    total_reportes: 8,
-    reportes_desestimados: 2,
-    reportes_resueltos: 4,
-  },
-  {
-    id: "USR-003",
-    dni: "08912345",
-    nombres: "Luis Alberto",
-    apellidos: "Mendoza Silva",
-    email: "luis.mendoza@outlook.com",
-    rol: "CIUDADANO",
-    activo: true,
-    fiabilidad_pct: 42,
-    total_reportes: 6,
-    reportes_desestimados: 4,
-    reportes_resueltos: 1,
-  },
-  {
-    id: "USR-004",
-    dni: "10293847",
-    nombres: "Carlos",
-    apellidos: "Navarro Ruiz",
-    email: "operaciones@mml.gob.pe",
-    rol: "OPERADOR_ENTIDAD",
-    entidad_id: "ENT-MML-001",
-    entidad_nombre: "Municipalidad Metropolitana de Lima",
-    activo: true,
-    fiabilidad_pct: null,
-    total_reportes: 0,
-  },
-  {
-    id: "USR-005",
-    dni: "20394857",
-    nombres: "Patricia",
-    apellidos: "Vega Castro",
-    email: "operaciones@sedapal.com.pe",
-    rol: "OPERADOR_ENTIDAD",
-    entidad_id: "ENT-SEDAPAL-002",
-    entidad_nombre: "Sedapal Saneamiento",
-    activo: true,
-    fiabilidad_pct: null,
-    total_reportes: 0,
-  },
-  {
-    id: "USR-006",
-    dni: "00000001",
-    nombres: "Administrador Central",
-    apellidos: "Gobernanza",
-    email: "admin@viaalerta.gob.pe",
-    rol: "SUPER_ADMIN",
-    activo: true,
-    fiabilidad_pct: null,
-    total_reportes: 0,
-  },
-];
+const normalizeTextKey = (value) =>
+  String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+
+const normalizeEntidadRecord = (e) => {
+  if (!e) return null;
+  const lat =
+    e.latitud !== null && e.latitud !== undefined && e.latitud !== ""
+      ? Number(e.latitud)
+      : null;
+  const lng =
+    e.longitud !== null && e.longitud !== undefined && e.longitud !== ""
+      ? Number(e.longitud)
+      : null;
+
+  return {
+    ...e,
+    id: e.id || e._id,
+    nombre_oficial: e.nombre_oficial || e.nombre || e.name || "",
+    nombre: e.nombre_oficial || e.nombre || e.name || "",
+    sigla: e.sigla || e.acronym || "",
+    ruc: e.ruc || "",
+    tipo: String(e.tipo || "MUNICIPALIDAD").toUpperCase(),
+    jurisdiccion:
+      e.jurisdiccion || e.jurisdiccion_competencia || e.jurisdiction || "",
+    email_despacho:
+      e.email_despacho || e.correo_despacho || e.email_contacto || e.email || "",
+    email:
+      e.email_despacho || e.correo_despacho || e.email_contacto || e.email || "",
+    telefono:
+      e.telefono || e.telefono_emergencia || e.central_telefonica || e.phone || "",
+    central_telefonica:
+      e.telefono || e.telefono_emergencia || e.central_telefonica || "",
+    latitud: Number.isFinite(lat) ? lat : null,
+    longitud: Number.isFinite(lng) ? lng : null,
+    distritos_cobertura: normalizeDistritosList(e.distritos_cobertura),
+    activa: e.activa ?? e.activo ?? true,
+  };
+};
+
+const normalizeAdminUserRecord = (u) => ({
+  ...u,
+  id: u.id || u._id,
+  dni: u.dni || "No registrado",
+  nombres: u.nombres || u.name || "Usuario",
+  apellidos: u.apellidos || "",
+  email: u.email || "",
+  rol: u.rol || u.role || "CIUDADANO",
+  activo: u.activo ?? true,
+  fiabilidad_pct:
+    typeof u.fiabilidad_pct === "number" ? u.fiabilidad_pct : null,
+  total_reportes: typeof u.total_reportes === "number" ? u.total_reportes : 0,
+});
 
 const NOTIFICATION_TEMPLATES = [
   {
@@ -194,7 +156,7 @@ const NOTIFICATION_TEMPLATES = [
   },
 ];
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 9;
 
 export const AdminDashboardPage = () => {
   const { user, logout } = useAuth();
@@ -204,8 +166,11 @@ export const AdminDashboardPage = () => {
   const [entities, setEntities] = useState([]);
   const [users, setUsers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [entitiesError, setEntitiesError] = useState(null);
+  const [usersError, setUsersError] = useState(null);
+  const [metricasError, setMetricasError] = useState(null);
 
-  // Pestaña activa: "entidades" | "usuarios"
+  // Pestaña activa: "entidades" | "operadores" | "ciudadanos"
   const [activeTab, setActiveTab] = useState("entidades");
 
   // Filtros del Módulo Entidades
@@ -214,11 +179,19 @@ export const AdminDashboardPage = () => {
   const [viewEntities, setViewEntities] = useState("cards"); // "cards" | "table"
   const [pageEntities, setPageEntities] = useState(1);
 
-  // Filtros del Módulo Usuarios
+  // Filtros compartidos de Cuentas de Entidades y Padrón Ciudadano
   const [queryUsers, setQueryUsers] = useState("");
-  const [filterUserRole, setFilterUserRole] = useState("TODOS");
   const [viewUsers, setViewUsers] = useState("cards"); // "cards" | "table"
   const [pageUsers, setPageUsers] = useState(1);
+
+  const handleTabChange = (nextTab) => {
+    setActiveTab(nextTab);
+    setPageEntities(1);
+    setPageUsers(1);
+    setQueryEntities("");
+    setFilterEntityType("TODAS");
+    setQueryUsers("");
+  };
 
   // Dropdown de perfil
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -254,155 +227,191 @@ export const AdminDashboardPage = () => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const adminDisplayName =
+    user?.name ||
+    [user?.nombres, user?.apellidos].filter(Boolean).join(" ") ||
+    "Super Administrador";
+  const adminEmail = user?.email || "";
+  const adminInitials = user?.initials || getUserInitials(user);
+
+  // Función reutilizable para consultar métricas, entidades y usuarios reales
+  const fetchAdminData = useCallback(async ({ showSpinner = true } = {}) => {
+    if (showSpinner) setIsLoading(true);
+    setEntitiesError(null);
+    setUsersError(null);
+    setMetricasError(null);
+
+    const [metricasRes, entidadesRes, usuariosRes] = await Promise.allSettled([
+      getMetricasAdmin(),
+      getEntidadesAdmin(),
+      getUsuariosAdmin(),
+    ]);
+
+    if (metricasRes.status === "fulfilled" && metricasRes.value) {
+      setMetricas(metricasRes.value);
+    } else if (metricasRes.status === "rejected") {
+      console.error("Error al consultar métricas:", metricasRes.reason);
+      setMetricasError(
+        metricasRes.reason?.message ||
+          "No se pudieron cargar las métricas de gobernanza.",
+      );
+    }
+
+    if (
+      entidadesRes.status === "fulfilled" &&
+      Array.isArray(entidadesRes.value)
+    ) {
+      setEntities(
+        entidadesRes.value.map(normalizeEntidadRecord).filter(Boolean),
+      );
+    } else {
+      const errMsg =
+        entidadesRes.status === "rejected"
+          ? entidadesRes.reason?.message
+          : "Respuesta inválida al cargar entidades.";
+      console.error("Error al consultar entidades:", errMsg);
+      setEntities([]);
+      setEntitiesError(
+        errMsg || "No fue posible cargar el directorio de entidades públicas.",
+      );
+    }
+
+    if (
+      usuariosRes.status === "fulfilled" &&
+      Array.isArray(usuariosRes.value)
+    ) {
+      setUsers(usuariosRes.value.map(normalizeAdminUserRecord));
+    } else {
+      const errMsg =
+        usuariosRes.status === "rejected"
+          ? usuariosRes.reason?.message
+          : "Respuesta inválida al cargar usuarios.";
+      console.error("Error al consultar usuarios:", errMsg);
+      setUsers([]);
+      setUsersError(
+        errMsg || "No fue posible cargar el padrón de usuarios.",
+      );
+    }
+
+    setIsLoading(false);
+  }, []);
+
   // Carga inicial de datos administrativos
   useEffect(() => {
     let isMounted = true;
 
-    const loadData = async () => {
-      try {
-        const [metricasRes, entidadesRes, usuariosRes] = await Promise.allSettled([
-          getMetricasAdmin(),
-          getEntidadesAdmin(),
-          getUsuariosAdmin(),
-        ]);
+    const loadInitial = async () => {
+      const [metricasRes, entidadesRes, usuariosRes] = await Promise.allSettled(
+        [getMetricasAdmin(), getEntidadesAdmin(), getUsuariosAdmin()],
+      );
 
-        if (!isMounted) return;
+      if (!isMounted) return;
 
-        if (metricasRes.status === "fulfilled" && metricasRes.value) {
-          setMetricas(metricasRes.value);
-        }
-
-        if (
-          entidadesRes.status === "fulfilled" &&
-          Array.isArray(entidadesRes.value) &&
-          entidadesRes.value.length > 0
-        ) {
-          setEntities(
-            entidadesRes.value.map((e) => ({
-              ...e,
-              id: e.id || e._id,
-              nombre_oficial: e.nombre_oficial || e.nombre || e.name || "",
-              nombre: e.nombre_oficial || e.nombre || e.name || "",
-              sigla: e.sigla || e.acronym || "",
-              ruc: e.ruc || "",
-              tipo: e.tipo || (e.sigla === "MML" ? "MUNICIPALIDAD" : "EMPRESA_ESTATAL"),
-              jurisdiccion: e.jurisdiccion || e.jurisdiccion_competencia || e.jurisdiction || "",
-              email_despacho: e.email_despacho || e.correo_despacho || e.email_contacto || e.email || "",
-              email: e.email_despacho || e.correo_despacho || e.email_contacto || e.email || "",
-              telefono: e.telefono || e.telefono_emergencia || e.central_telefonica || e.phone || "",
-              central_telefonica: e.telefono || e.telefono_emergencia || e.central_telefonica || "",
-              latitud: e.latitud || null,
-              longitud: e.longitud || null,
-              activa: e.activa ?? e.activo ?? true,
-            }))
-          );
-        } else {
-          setEntities(FALLBACK_ENTITIES);
-        }
-
-        if (
-          usuariosRes.status === "fulfilled" &&
-          Array.isArray(usuariosRes.value) &&
-          usuariosRes.value.length > 0
-        ) {
-          setUsers(
-            usuariosRes.value.map((u) => ({
-              ...u,
-              id: u.id || u._id,
-              dni: u.dni || "00000000",
-              nombres: u.nombres || u.name || "Usuario",
-              apellidos: u.apellidos || "",
-              email: u.email,
-              rol: u.rol || u.role || "CIUDADANO",
-              activo: u.activo ?? true,
-              fiabilidad_pct:
-                typeof u.fiabilidad_pct === "number"
-                  ? u.fiabilidad_pct
-                  : u.rol === "CIUDADANO"
-                    ? 85
-                    : null,
-              total_reportes: u.total_reportes ?? 0,
-            }))
-          );
-        } else {
-          setUsers(FALLBACK_USERS);
-        }
-      } catch (err) {
-        console.error("Error al sincronizar datos administrativos:", err);
-        if (isMounted) {
-          setEntities(FALLBACK_ENTITIES);
-          setUsers(FALLBACK_USERS);
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
+      if (metricasRes.status === "fulfilled" && metricasRes.value) {
+        setMetricas(metricasRes.value);
+        setMetricasError(null);
+      } else if (metricasRes.status === "rejected") {
+        console.error("Error al consultar métricas:", metricasRes.reason);
+        setMetricasError(
+          metricasRes.reason?.message ||
+            "No se pudieron cargar las métricas de gobernanza.",
+        );
       }
+
+      if (
+        entidadesRes.status === "fulfilled" &&
+        Array.isArray(entidadesRes.value)
+      ) {
+        setEntities(
+          entidadesRes.value.map(normalizeEntidadRecord).filter(Boolean),
+        );
+        setEntitiesError(null);
+      } else {
+        const errMsg =
+          entidadesRes.status === "rejected"
+            ? entidadesRes.reason?.message
+            : "Respuesta inválida al cargar entidades.";
+        console.error("Error al consultar entidades:", errMsg);
+        setEntities([]);
+        setEntitiesError(
+          errMsg || "No fue posible cargar el directorio de entidades públicas.",
+        );
+      }
+
+      if (
+        usuariosRes.status === "fulfilled" &&
+        Array.isArray(usuariosRes.value)
+      ) {
+        setUsers(usuariosRes.value.map(normalizeAdminUserRecord));
+        setUsersError(null);
+      } else {
+        const errMsg =
+          usuariosRes.status === "rejected"
+            ? usuariosRes.reason?.message
+            : "Respuesta inválida al cargar usuarios.";
+        console.error("Error al consultar usuarios:", errMsg);
+        setUsers([]);
+        setUsersError(
+          errMsg || "No fue posible cargar el padrón de usuarios.",
+        );
+      }
+
+      setIsLoading(false);
     };
 
-    loadData();
+    loadInitial();
 
     return () => {
       isMounted = false;
     };
   }, []);
 
-  // Cálculos consolidados para Tarjetas KPI de Gobernanza
+  // Subconjuntos separados por rol para las pestañas independientes
+  const operatorUsers = useMemo(
+    () => users.filter((u) => u.rol === "OPERADOR_ENTIDAD"),
+    [users],
+  );
+
+  const citizenUsers = useMemo(
+    () => users.filter((u) => u.rol === "CIUDADANO"),
+    [users],
+  );
+
+  // Cálculos consolidados para Tarjetas KPI de Gobernanza (sin valores hardcodeados)
   const kpiData = useMemo(() => {
     const totalEntidades = metricas?.total_entidades ?? entities.length;
 
-    const mml = metricas?.desglose_entidades
-      ? (metricas.desglose_entidades.mml ??
-        metricas.desglose_entidades.MML ??
-        metricas.desglose_entidades["Municipalidad"] ??
-        0)
-      : entities.filter(
-        (e) =>
-          e.tipo === "MUNICIPALIDAD" ||
-          (e.sigla || e.acronym || "").toUpperCase().includes("MML")
-      ).length;
+    const totalOperadores = metricas?.total_operadores ?? operatorUsers.length;
 
-    const sedapal = metricas?.desglose_entidades
-      ? (metricas.desglose_entidades.sedapal ??
-        metricas.desglose_entidades.SEDAPAL ??
-        metricas.desglose_entidades["Sedapal"] ??
-        0)
-      : entities.filter(
-        (e) =>
-          e.tipo === "EMPRESA_ESTATAL" ||
-          (e.sigla || e.acronym || "").toUpperCase().includes("SEDAPAL")
-      ).length;
+    const totalCiudadanos = metricas?.total_ciudadanos ?? citizenUsers.length;
 
-    const totalOperadores =
-      metricas?.total_operadores ??
-      users.filter((u) => u.rol === "OPERADOR_ENTIDAD").length;
+    let fiabilidadGlobal =
+      typeof metricas?.fiabilidad_global === "number"
+        ? metricas.fiabilidad_global
+        : null;
 
-    const ciudadanos = users.filter((u) => u.rol === "CIUDADANO");
-    const totalCiudadanos = metricas?.total_ciudadanos ?? ciudadanos.length;
-
-    let fiabilidadGlobal = metricas?.fiabilidad_global;
-    if (typeof fiabilidadGlobal !== "number") {
-      if (ciudadanos.length > 0) {
-        const sum = ciudadanos.reduce(
-          (acc, c) => acc + (typeof c.fiabilidad_pct === "number" ? c.fiabilidad_pct : 85),
-          0
+    if (fiabilidadGlobal === null) {
+      const ciudadanosConFiabilidad = citizenUsers.filter(
+        (c) => typeof c.fiabilidad_pct === "number",
+      );
+      if (ciudadanosConFiabilidad.length > 0) {
+        const sum = ciudadanosConFiabilidad.reduce(
+          (acc, c) => acc + c.fiabilidad_pct,
+          0,
         );
-        fiabilidadGlobal = Math.round(sum / ciudadanos.length);
-      } else {
-        fiabilidadGlobal = 94;
+        fiabilidadGlobal = Math.round(sum / ciudadanosConFiabilidad.length);
       }
     }
 
     return {
       totalEntidades,
-      desglose: `MML: ${mml} | SEDAPAL: ${sedapal}`,
       totalOperadores,
       totalCiudadanos,
       fiabilidadGlobal,
     };
-  }, [entities, users, metricas]);
+  }, [entities.length, operatorUsers.length, citizenUsers, metricas]);
 
-  // Filtrado reactivo de Entidades
+  // Filtrado reactivo de Entidades (usando el atributo real entidad.tipo)
   const filteredEntities = useMemo(() => {
     const q = queryEntities.trim().toLowerCase();
     return entities.filter((ent) => {
@@ -411,15 +420,13 @@ export const AdminDashboardPage = () => {
         (ent.nombre || ent.name || "").toLowerCase().includes(q) ||
         (ent.sigla || ent.acronym || "").toLowerCase().includes(q) ||
         (ent.ruc || "").toLowerCase().includes(q) ||
-        (ent.jurisdiccion || ent.jurisdiction || "").toLowerCase().includes(q);
+        (ent.jurisdiccion || ent.jurisdiction || "").toLowerCase().includes(q) ||
+        (Array.isArray(ent.distritos_cobertura) &&
+          ent.distritos_cobertura.some((d) => d.toLowerCase().includes(q)));
 
       const matchType =
         filterEntityType === "TODAS" ||
-        ent.tipo === filterEntityType ||
-        (filterEntityType === "MUNICIPALIDAD" &&
-          (ent.sigla || "").toUpperCase().includes("MML")) ||
-        (filterEntityType === "EMPRESA_ESTATAL" &&
-          (ent.sigla || "").toUpperCase().includes("SEDAPAL"));
+        String(ent.tipo || "").toUpperCase() === filterEntityType;
 
       return matchText && matchType;
     });
@@ -432,31 +439,30 @@ export const AdminDashboardPage = () => {
     return filteredEntities.slice(start, start + PAGE_SIZE);
   }, [filteredEntities, pageEntities]);
 
-  // Filtrado reactivo de Usuarios
+  // Filtrado reactivo según pestaña activa ("operadores" vs "ciudadanos")
   const filteredUsers = useMemo(() => {
+    const sourceList =
+      activeTab === "operadores" ? operatorUsers : citizenUsers;
     const q = queryUsers.trim().toLowerCase();
-    return users.filter((usr) => {
-      const matchText =
-        !q ||
+    return sourceList.filter((usr) => {
+      if (!q) return true;
+      return (
         (usr.dni || "").toLowerCase().includes(q) ||
         `${usr.nombres || ""} ${usr.apellidos || ""}`.toLowerCase().includes(q) ||
-        (usr.email || "").toLowerCase().includes(q);
-
-      const matchRole =
-        filterUserRole === "TODOS" || usr.rol === filterUserRole;
-
-      return matchText && matchRole;
+        (usr.email || "").toLowerCase().includes(q) ||
+        (usr.entidad_nombre || "").toLowerCase().includes(q)
+      );
     });
-  }, [users, queryUsers, filterUserRole]);
+  }, [activeTab, operatorUsers, citizenUsers, queryUsers]);
 
-  // Paginación de Usuarios
+  // Paginación de Cuentas / Ciudadanos
   const totalUserPages = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE));
   const paginatedUsers = useMemo(() => {
     const start = (pageUsers - 1) * PAGE_SIZE;
     return filteredUsers.slice(start, start + PAGE_SIZE);
   }, [filteredUsers, pageUsers]);
 
-  // Acciones: Entidades
+  // Acciones: Entidades (sin silenciamiento de errores ni IDs sintéticos)
   const handleOpenCreateEntity = () => {
     setEditingEntity(null);
     setEntityModalOpen(true);
@@ -470,47 +476,64 @@ export const AdminDashboardPage = () => {
   const handleSaveEntity = async (entityData) => {
     try {
       if (editingEntity) {
-        await actualizarEntidad(editingEntity.id, entityData).catch(() => null);
+        const updatedRaw = await actualizarEntidad(editingEntity.id, entityData);
+        const normalized = normalizeEntidadRecord({
+          ...editingEntity,
+          ...entityData,
+          ...(updatedRaw && typeof updatedRaw === "object" ? updatedRaw : {}),
+        });
         setEntities((prev) =>
-          prev.map((item) =>
-            item.id === editingEntity.id ? { ...item, ...entityData } : item
-          )
+          prev.map((item) => (item.id === editingEntity.id ? normalized : item)),
         );
         showToast("Entidad pública actualizada satisfactoriamente.");
       } else {
-        const idGenerado = `ENT-${(entityData.sigla || "ENT").toUpperCase()}-${Date.now().toString().slice(-4)}`;
-        const payload = {
-          id: idGenerado,
-          ...entityData,
-          activa: true,
-        };
-        await crearEntidad(payload).catch(() => null);
-        setEntities((prev) => [payload, ...prev]);
+        const createdRaw = await crearEntidad(entityData);
+        const normalized = normalizeEntidadRecord(createdRaw);
+        if (normalized?.id) {
+          setEntities((prev) => [normalized, ...prev]);
+        } else {
+          await fetchAdminData({ showSpinner: false });
+        }
+        try {
+          const freshMetricas = await getMetricasAdmin();
+          if (freshMetricas) setMetricas(freshMetricas);
+        } catch (metricErr) {
+          console.warn("No se pudo refrescar métricas tras crear entidad:", metricErr);
+        }
         showToast("Entidad pública registrada en la red metropolitana.");
       }
       setEntityModalOpen(false);
     } catch (err) {
       console.error("Error al guardar entidad:", err);
       showToast(err.message || "Error al procesar la entidad.", "error");
+      throw err;
     }
   };
 
   const handleToggleEntityStatus = async (entity) => {
     const nuevoEstado = !entity.activa;
     try {
-      await cambiarEstadoEntidad(entity.id, nuevoEstado).catch(() => null);
+      const updatedRaw = await cambiarEstadoEntidad(entity.id, nuevoEstado);
+      const nextActive =
+        updatedRaw && typeof updatedRaw.activa === "boolean"
+          ? updatedRaw.activa
+          : nuevoEstado;
       setEntities((prev) =>
         prev.map((item) =>
-          item.id === entity.id ? { ...item, activa: nuevoEstado } : item
-        )
+          item.id === entity.id ? { ...item, activa: nextActive } : item,
+        ),
       );
       showToast(
-        `La entidad ${entity.sigla || entity.nombre} fue ${nuevoEstado ? "habilitada" : "suspendida temporalmente"
-        }.`
+        `La entidad ${entity.sigla || entity.nombre} fue ${
+          nextActive ? "habilitada" : "suspendida temporalmente"
+        }.`,
       );
     } catch (err) {
       console.error("Error al cambiar estado de entidad:", err);
-      showToast("No se pudo actualizar el estado de la entidad.", "error");
+      showToast(
+        err.message || "No se pudo actualizar el estado de la entidad.",
+        "error",
+      );
     }
   };
 
@@ -518,19 +541,23 @@ export const AdminDashboardPage = () => {
   const handleToggleUserStatus = async (target) => {
     const nuevoEstado = !target.activo;
     try {
-      await cambiarEstadoUsuario(target.id, nuevoEstado).catch(() => null);
+      await cambiarEstadoUsuario(target.id, nuevoEstado);
       setUsers((prev) =>
         prev.map((item) =>
-          item.id === target.id ? { ...item, activo: nuevoEstado } : item
-        )
+          item.id === target.id ? { ...item, activo: nuevoEstado } : item,
+        ),
       );
       showToast(
-        `La cuenta de ${target.nombres} fue ${nuevoEstado ? "reactivada" : "suspendida"
-        }.`
+        `La cuenta de ${target.nombres} fue ${
+          nuevoEstado ? "reactivada" : "suspendida"
+        }.`,
       );
     } catch (err) {
       console.error("Error al cambiar estado del usuario:", err);
-      showToast("No se pudo modificar el estado del usuario.", "error");
+      showToast(
+        err.message || "No se pudo modificar el estado del usuario.",
+        "error",
+      );
     }
   };
 
@@ -542,15 +569,19 @@ export const AdminDashboardPage = () => {
   const handleSendNotification = async (payload) => {
     if (!targetUser) return;
     try {
-      await enviarNotificacionUsuario(targetUser.id, payload).catch(() => null);
+      await enviarNotificacionUsuario(targetUser.id, payload);
       showToast(
-        `Notificación emitida exitosamente a ${targetUser.nombres} ${targetUser.apellidos}.`
+        `Notificación emitida exitosamente a ${targetUser.nombres} ${targetUser.apellidos}.`,
       );
       setNotifyModalOpen(false);
       setTargetUser(null);
     } catch (err) {
       console.error("Error al notificar al usuario:", err);
-      showToast("No fue posible despachar la advertencia.", "error");
+      showToast(
+        err.message || "No fue posible despachar la advertencia.",
+        "error",
+      );
+      throw err;
     }
   };
 
@@ -564,43 +595,15 @@ export const AdminDashboardPage = () => {
       ]);
 
       if (usuariosRes.status === "fulfilled" && Array.isArray(usuariosRes.value)) {
-        setUsers(
-          usuariosRes.value.map((u) => ({
-            ...u,
-            id: u.id || u._id,
-            dni: u.dni || "00000000",
-            nombres: u.nombres || u.name || "Usuario",
-            apellidos: u.apellidos || "",
-            email: u.email,
-            rol: u.rol || u.role || "CIUDADANO",
-            activo: u.activo ?? true,
-            entidad_id: u.entidad_id,
-            entidad_nombre: u.entidad_nombre,
-            fiabilidad_pct:
-              typeof u.fiabilidad_pct === "number"
-                ? u.fiabilidad_pct
-                : u.rol === "CIUDADANO"
-                  ? 85
-                  : null,
-            total_reportes: u.total_reportes ?? 0,
-          }))
-        );
+        setUsers(usuariosRes.value.map(normalizeAdminUserRecord));
       } else if (nuevoOperador) {
         setUsers((prev) => [
-          {
+          normalizeAdminUserRecord({
             ...nuevoOperador,
-            id: nuevoOperador.id,
-            dni: nuevoOperador.dni,
-            nombres: nuevoOperador.nombres,
-            apellidos: nuevoOperador.apellidos,
-            email: nuevoOperador.email,
             rol: nuevoOperador.rol || "OPERADOR_ENTIDAD",
-            activo: nuevoOperador.activo ?? true,
-            entidad_id: nuevoOperador.entidad_id,
-            entidad_nombre: nuevoOperador.entidad_nombre,
             fiabilidad_pct: null,
             total_reportes: 0,
-          },
+          }),
           ...prev,
         ]);
       }
@@ -611,7 +614,7 @@ export const AdminDashboardPage = () => {
         setMetricas((prev) =>
           prev
             ? { ...prev, total_operadores: (prev.total_operadores || 0) + 1 }
-            : prev
+            : prev,
         );
       }
     } catch (refreshErr) {
@@ -630,9 +633,11 @@ export const AdminDashboardPage = () => {
     if (usr.rol === "SUPER_ADMIN") {
       return "border-t-4 border-t-purple-600";
     }
-    const fiab = usr.fiabilidad_pct ?? 100;
-    if (fiab >= 80) return "border-t-4 border-t-emerald-500";
-    if (fiab >= 50) return "border-t-4 border-t-amber-500";
+    if (typeof usr.fiabilidad_pct !== "number") {
+      return "border-t-4 border-t-slate-300";
+    }
+    if (usr.fiabilidad_pct >= 80) return "border-t-4 border-t-emerald-500";
+    if (usr.fiabilidad_pct >= 50) return "border-t-4 border-t-amber-500";
     return "border-t-4 border-t-red-500";
   };
 
@@ -693,14 +698,14 @@ export const AdminDashboardPage = () => {
               {/* Textos del Administrador */}
               <div className="hidden sm:block text-right text-xs leading-tight">
                 <span className="block font-bold text-slate-100">
-                  Administrador Central
+                  {adminDisplayName}
                 </span>
                 <span className="block text-[10px] text-slate-400 font-mono">
-                  admin@viaalerta.gob.pe
+                  {adminEmail}
                 </span>
               </div>
 
-              {/* Avatar Circular con Iniciales "AC" y Semáforo 2FA */}
+              {/* Avatar Circular con Iniciales Reales y Semáforo 2FA */}
               <div
                 title={
                   user?.dos_pasos_activo
@@ -712,7 +717,7 @@ export const AdminDashboardPage = () => {
                   : "bg-red-600 text-white"
                   }`}
               >
-                <span>AC</span>
+                <span>{adminInitials}</span>
 
                 {/* Ícono de Estado 2FA */}
                 {user?.dos_pasos_activo ? (
@@ -742,11 +747,11 @@ export const AdminDashboardPage = () => {
               <div className="absolute right-0 mt-2 w-64 rounded-xl border border-slate-200 bg-white shadow-xl z-50 text-slate-800 animate-popover overflow-hidden">
                 {/* Cabecera con datos del usuario y rol */}
                 <div className="border-b border-slate-100 bg-slate-50 px-4 py-3">
-                  <p className="text-xs font-bold text-slate-900">
-                    Administrador Central
+                  <p className="text-xs font-bold text-slate-900 truncate">
+                    {adminDisplayName}
                   </p>
                   <p className="text-[11px] font-mono text-slate-500 truncate">
-                    admin@viaalerta.gob.pe
+                    {adminEmail}
                   </p>
                 </div>
 
@@ -805,6 +810,23 @@ export const AdminDashboardPage = () => {
       {/* CUERPO PRINCIPAL ALINEADO AL PÍXEL                         */}
       {/* ========================================================= */}
       <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
+        {metricasError && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+            <div className="flex items-center gap-2">
+              <AlertTriangle size={15} className="shrink-0 text-amber-600" />
+              <span>{metricasError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => fetchAdminData()}
+              className="inline-flex items-center gap-1.5 self-end sm:self-auto rounded-lg border border-amber-300 bg-white px-3 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100 transition cursor-pointer"
+            >
+              <RefreshCw size={12} />
+              <span>Reintentar</span>
+            </button>
+          </div>
+        )}
+
         {/* ========================================================= */}
         {/* TARJETAS KPI DE GOBERNANZA                                */}
         {/* ========================================================= */}
@@ -823,7 +845,7 @@ export const AdminDashboardPage = () => {
               {kpiData.totalEntidades}
             </p>
             <p className="mt-1 text-[11px] font-medium text-slate-500">
-              {kpiData.desglose}
+              Entidades públicas activas
             </p>
           </article>
 
@@ -859,7 +881,7 @@ export const AdminDashboardPage = () => {
               {kpiData.totalCiudadanos}
             </p>
             <p className="mt-1 text-[11px] font-medium text-slate-500">
-              Vecinos metropolitanos habilitados
+              Ciudadanos habilitados
             </p>
           </article>
 
@@ -875,22 +897,31 @@ export const AdminDashboardPage = () => {
             </div>
             <div className="flex items-baseline gap-2">
               <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                {kpiData.fiabilidadGlobal}%
+                {kpiData.fiabilidadGlobal !== null
+                  ? `${kpiData.fiabilidadGlobal}%`
+                  : "N/A"}
               </p>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${kpiData.fiabilidadGlobal >= 80
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                  : kpiData.fiabilidadGlobal >= 50
-                    ? "bg-amber-50 text-amber-700 border-amber-200"
-                    : "bg-red-50 text-red-700 border-red-200"
+              {kpiData.fiabilidadGlobal !== null ? (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${
+                    kpiData.fiabilidadGlobal >= 80
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : kpiData.fiabilidadGlobal >= 50
+                        ? "bg-amber-50 text-amber-700 border-amber-200"
+                        : "bg-red-50 text-red-700 border-red-200"
                   }`}
-              >
-                {kpiData.fiabilidadGlobal >= 80
-                  ? "Salud Óptima"
-                  : kpiData.fiabilidadGlobal >= 50
-                    ? "Atención"
-                    : "En Riesgo"}
-              </span>
+                >
+                  {kpiData.fiabilidadGlobal >= 80
+                    ? "Salud Óptima"
+                    : kpiData.fiabilidadGlobal >= 50
+                      ? "Atención"
+                      : "En Riesgo"}
+                </span>
+              ) : (
+                <span className="rounded-full px-2 py-0.5 text-[10px] font-bold border bg-slate-100 text-slate-600 border-slate-200">
+                  Sin datos
+                </span>
+              )}
             </div>
             <p className="mt-1 text-[11px] font-medium text-slate-500">
               Precisión de reportes vs. fiscalización
@@ -899,17 +930,18 @@ export const AdminDashboardPage = () => {
         </section>
 
         {/* ========================================================= */}
-        {/* PESTAÑAS DE NAVEGACIÓN                                    */}
+        {/* PESTAÑAS DE NAVEGACIÓN (3 PESTAÑAS INDEPENDIENTES)        */}
         {/* ========================================================= */}
         <section className="rounded-2xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
-          <nav className="flex items-center gap-2 border-b border-slate-200 bg-slate-50/70 px-4 pt-2">
+          <nav className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 bg-slate-50/70 px-4 pt-2">
             <button
               type="button"
-              onClick={() => setActiveTab("entidades")}
-              className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition cursor-pointer ${activeTab === "entidades"
-                ? "border-[#081D30] text-[#081D30] bg-white rounded-t-lg -mb-[1px]"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-                }`}
+              onClick={() => handleTabChange("entidades")}
+              className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition cursor-pointer ${
+                activeTab === "entidades"
+                  ? "border-[#081D30] text-[#081D30] bg-white rounded-t-lg -mb-[1px]"
+                  : "border-transparent text-slate-500 hover:text-slate-800"
+              }`}
             >
               <Building2 size={16} />
               <span>Directorio de Entidades Públicas</span>
@@ -920,16 +952,33 @@ export const AdminDashboardPage = () => {
 
             <button
               type="button"
-              onClick={() => setActiveTab("usuarios")}
-              className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition cursor-pointer ${activeTab === "usuarios"
-                ? "border-[#081D30] text-[#081D30] bg-white rounded-t-lg -mb-[1px]"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-                }`}
+              onClick={() => handleTabChange("operadores")}
+              className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition cursor-pointer ${
+                activeTab === "operadores"
+                  ? "border-[#081D30] text-[#081D30] bg-white rounded-t-lg -mb-[1px]"
+                  : "border-transparent text-slate-500 hover:text-slate-800"
+              }`}
             >
               <Users size={16} />
-              <span>Padrón de Usuarios y Fiscalización</span>
+              <span>Cuentas de Entidades</span>
               <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
-                {users.length}
+                {operatorUsers.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleTabChange("ciudadanos")}
+              className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition cursor-pointer ${
+                activeTab === "ciudadanos"
+                  ? "border-[#081D30] text-[#081D30] bg-white rounded-t-lg -mb-[1px]"
+                  : "border-transparent text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <UserCheck size={16} />
+              <span>Padrón Ciudadano</span>
+              <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                {citizenUsers.length}
               </span>
             </button>
           </nav>
@@ -973,8 +1022,8 @@ export const AdminDashboardPage = () => {
                         className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
                       >
                         <option value="TODAS">Todas las Entidades</option>
-                        <option value="MUNICIPALIDAD">Municipalidades (MML)</option>
-                        <option value="EMPRESA_ESTATAL">Empresas Estatales (Sedapal)</option>
+                        <option value="MUNICIPALIDAD">Municipalidades</option>
+                        <option value="EMPRESA_ESTATAL">Empresas Estatales</option>
                       </select>
                     </div>
 
@@ -1018,6 +1067,34 @@ export const AdminDashboardPage = () => {
                   </div>
                 </div>
 
+                {/* Banner de error al cargar entidades */}
+                {entitiesError && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">
+                    <div className="flex items-start gap-2.5">
+                      <AlertTriangle
+                        size={16}
+                        className="mt-0.5 shrink-0 text-red-600"
+                      />
+                      <div>
+                        <p className="font-bold">
+                          Error al cargar entidades públicas
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-red-700">
+                          {entitiesError}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => fetchAdminData()}
+                      className="inline-flex shrink-0 items-center gap-1.5 self-end sm:self-auto rounded-lg bg-[#081D30] px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800 transition cursor-pointer"
+                    >
+                      <RefreshCw size={13} />
+                      <span>Reintentar</span>
+                    </button>
+                  </div>
+                )}
+
                 {/* Vista Cards / Grid de Entidades (Borde Superior Cromático) */}
                 {viewEntities === "cards" ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1029,8 +1106,8 @@ export const AdminDashboardPage = () => {
                     ) : paginatedEntities.length ? (
                       paginatedEntities.map((ent) => {
                         const isMuni =
-                          ent.tipo === "MUNICIPALIDAD" ||
-                          (ent.sigla || "").toUpperCase().includes("MML");
+                          String(ent.tipo || "").toUpperCase() ===
+                          "MUNICIPALIDAD";
 
                         return (
                           <article
@@ -1097,12 +1174,32 @@ export const AdminDashboardPage = () => {
                                 </div>
 
                                 {/* Coordenadas si existen */}
-                                {(ent.latitud && ent.longitud) && (
-                                  <div className="flex items-center gap-1.5 font-mono text-[10px] text-slate-600 bg-slate-100/90 px-2 py-1 rounded-md border border-slate-200">
-                                    <span className="font-bold text-slate-700">Coord:</span>
-                                    <span>Lat: {ent.latitud}, Lng: {ent.longitud}</span>
-                                  </div>
-                                )}
+                                {ent.latitud !== null &&
+                                  ent.longitud !== null && (
+                                    <div className="flex items-center gap-1.5 font-mono text-[10px] text-slate-600 bg-slate-100/90 px-2 py-1 rounded-md border border-slate-200">
+                                      <span className="font-bold text-slate-700">
+                                        Coord:
+                                      </span>
+                                      <span>
+                                        Lat: {ent.latitud}, Lng: {ent.longitud}
+                                      </span>
+                                    </div>
+                                  )}
+
+                                {/* Distritos de cobertura si existen */}
+                                {Array.isArray(ent.distritos_cobertura) &&
+                                  ent.distritos_cobertura.length > 0 && (
+                                    <div className="flex flex-wrap gap-1 pt-0.5">
+                                      {ent.distritos_cobertura.map((dist) => (
+                                        <span
+                                          key={dist}
+                                          className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
+                                        >
+                                          {dist}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
                               </div>
 
                               {/* Contacto */}
@@ -1181,8 +1278,8 @@ export const AdminDashboardPage = () => {
                         ) : paginatedEntities.length ? (
                           paginatedEntities.map((ent) => {
                             const isMuni =
-                              ent.tipo === "MUNICIPALIDAD" ||
-                              (ent.sigla || "").toUpperCase().includes("MML");
+                              String(ent.tipo || "").toUpperCase() ===
+                              "MUNICIPALIDAD";
 
                             return (
                               <tr key={ent.id} className="hover:bg-slate-50/80 transition">
@@ -1309,13 +1406,13 @@ export const AdminDashboardPage = () => {
             )}
 
             {/* ===================================================== */}
-            {/* MÓDULO DE PADRÓN DE USUARIOS Y FISCALIZACIÓN          */}
+            {/* MÓDULOS: CUENTAS DE ENTIDADES Y PADRÓN CIUDADANO      */}
             {/* ===================================================== */}
-            {activeTab === "usuarios" && (
+            {(activeTab === "operadores" || activeTab === "ciudadanos") && (
               <div className="space-y-4">
-                {/* Barra de Filtros de Usuarios */}
+                {/* Barra de Filtros y Acciones según pestaña activa */}
                 <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-                  {/* Buscador reactivo por DNI, nombres o correo */}
+                  {/* Buscador reactivo */}
                   <div className="relative flex-1">
                     <Search
                       size={15}
@@ -1328,48 +1425,38 @@ export const AdminDashboardPage = () => {
                         setQueryUsers(e.target.value);
                         setPageUsers(1);
                       }}
-                      placeholder="Buscar por DNI, nombres, apellidos o correo electrónico..."
+                      placeholder={
+                        activeTab === "operadores"
+                          ? "Buscar operador por DNI, nombres, correo o entidad..."
+                          : "Buscar ciudadano por DNI, nombres, apellidos o correo electrónico..."
+                      }
                       className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
                     />
                   </div>
 
-                  {/* Filtro por rol y conmutador Cards/Tabla */}
+                  {/* Acción de creación exclusiva de Cuentas de Entidades + Toggle Cards/Tabla */}
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setIsCreateOperatorOpen(true)}
-                      className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#081D30] px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 cursor-pointer"
-                    >
-                      <UserPlus size={15} />
-                      <span>+ Crear Operador Técnico</span>
-                    </button>
-
-                    <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs text-slate-600">
-                      <Filter size={14} className="text-slate-400" />
-                      <select
-                        value={filterUserRole}
-                        onChange={(e) => {
-                          setFilterUserRole(e.target.value);
-                          setPageUsers(1);
-                        }}
-                        className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
+                    {activeTab === "operadores" && (
+                      <button
+                        type="button"
+                        onClick={() => setIsCreateOperatorOpen(true)}
+                        className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#081D30] px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 cursor-pointer"
                       >
-                        <option value="TODOS">Todos los Roles</option>
-                        <option value="CIUDADANO">Ciudadanos</option>
-                        <option value="OPERADOR_ENTIDAD">Operadores Institucionales</option>
-                        <option value="SUPER_ADMIN">Super Administradores</option>
-                      </select>
-                    </div>
+                        <UserPlus size={15} />
+                        <span>+ Crear Operador Técnico</span>
+                      </button>
+                    )}
 
                     {/* Toggle Cards / Tabla */}
                     <div className="flex items-center rounded-xl border border-slate-300 bg-slate-100 p-0.5">
                       <button
                         type="button"
                         onClick={() => setViewUsers("cards")}
-                        className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${viewUsers === "cards"
-                          ? "bg-white text-slate-900 shadow-2xs"
-                          : "text-slate-500 hover:text-slate-800"
-                          }`}
+                        className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                          viewUsers === "cards"
+                            ? "bg-white text-slate-900 shadow-2xs"
+                            : "text-slate-500 hover:text-slate-800"
+                        }`}
                         title="Vista en Tarjetas"
                       >
                         <LayoutGrid size={14} />
@@ -1378,10 +1465,11 @@ export const AdminDashboardPage = () => {
                       <button
                         type="button"
                         onClick={() => setViewUsers("table")}
-                        className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${viewUsers === "table"
-                          ? "bg-white text-slate-900 shadow-2xs"
-                          : "text-slate-500 hover:text-slate-800"
-                          }`}
+                        className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                          viewUsers === "table"
+                            ? "bg-white text-slate-900 shadow-2xs"
+                            : "text-slate-500 hover:text-slate-800"
+                        }`}
                         title="Vista en Tabla"
                       >
                         <TableIcon size={14} />
@@ -1390,6 +1478,34 @@ export const AdminDashboardPage = () => {
                     </div>
                   </div>
                 </div>
+
+                {/* Banner de error al cargar usuarios */}
+                {usersError && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">
+                    <div className="flex items-start gap-2.5">
+                      <AlertTriangle
+                        size={16}
+                        className="mt-0.5 shrink-0 text-red-600"
+                      />
+                      <div>
+                        <p className="font-bold">
+                          Error al cargar padrón de usuarios
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-red-700">
+                          {usersError}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => fetchAdminData()}
+                      className="inline-flex shrink-0 items-center gap-1.5 self-end sm:self-auto rounded-lg bg-[#081D30] px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800 transition cursor-pointer"
+                    >
+                      <RefreshCw size={13} />
+                      <span>Reintentar</span>
+                    </button>
+                  </div>
+                )}
 
                 {/* Vista Cards / Grid de Usuarios (Borde Superior Cromático) */}
                 {viewUsers === "cards" ? (
@@ -1402,7 +1518,9 @@ export const AdminDashboardPage = () => {
                     ) : paginatedUsers.length ? (
                       paginatedUsers.map((usr) => {
                         const isCitizen = usr.rol === "CIUDADANO";
-                        const fiab = usr.fiabilidad_pct ?? 100;
+                        const hasFiabilidad =
+                          typeof usr.fiabilidad_pct === "number";
+                        const fiab = hasFiabilidad ? usr.fiabilidad_pct : null;
 
                         return (
                           <article
@@ -1472,59 +1590,82 @@ export const AdminDashboardPage = () => {
                                     <span className="font-semibold text-slate-600 text-[11px]">
                                       Fiabilidad Ciudadana:
                                     </span>
-                                    <span
-                                      className={`font-mono text-xs font-bold ${fiab >= 80
-                                        ? "text-emerald-700"
-                                        : fiab >= 50
-                                          ? "text-amber-700"
-                                          : "text-red-700"
+                                    {hasFiabilidad ? (
+                                      <span
+                                        className={`font-mono text-xs font-bold ${
+                                          fiab >= 80
+                                            ? "text-emerald-700"
+                                            : fiab >= 50
+                                              ? "text-amber-700"
+                                              : "text-red-700"
                                         }`}
-                                    >
-                                      {fiab}%
-                                    </span>
+                                      >
+                                        {fiab}%
+                                      </span>
+                                    ) : (
+                                      <span className="text-[11px] font-semibold text-slate-500">
+                                        Sin reportes
+                                      </span>
+                                    )}
                                   </div>
 
-                                  {/* Barra de progreso visual */}
-                                  <div className="h-2 w-full rounded-full bg-slate-200 overflow-hidden">
-                                    <div
-                                      className={`h-full transition-all duration-300 ${fiab >= 80
-                                        ? "bg-emerald-500"
-                                        : fiab >= 50
-                                          ? "bg-amber-500"
-                                          : "bg-red-500"
-                                        }`}
-                                      style={{ width: `${Math.min(100, Math.max(5, fiab))}%` }}
-                                    />
-                                  </div>
+                                  {hasFiabilidad ? (
+                                    <>
+                                      {/* Barra de progreso visual */}
+                                      <div className="h-2 w-full rounded-full bg-slate-200 overflow-hidden">
+                                        <div
+                                          className={`h-full transition-all duration-300 ${
+                                            fiab >= 80
+                                              ? "bg-emerald-500"
+                                              : fiab >= 50
+                                                ? "bg-amber-500"
+                                                : "bg-red-500"
+                                          }`}
+                                          style={{
+                                            width: `${Math.min(100, Math.max(5, fiab))}%`,
+                                          }}
+                                        />
+                                      </div>
 
-                                  {/* Etiqueta semántica */}
-                                  <div className="flex items-center justify-between text-[10px]">
-                                    <span
-                                      className={`font-bold ${fiab >= 80
-                                        ? "text-emerald-700"
-                                        : fiab >= 50
-                                          ? "text-amber-700"
-                                          : "text-red-700"
-                                        }`}
-                                    >
-                                      {fiab >= 80
-                                        ? "Alta fiabilidad"
-                                        : fiab >= 50
-                                          ? "Atención / Reportes desestimados"
-                                          : "Baja fiabilidad / Posible reincidencia"}
-                                    </span>
-                                    <span className="text-slate-400">
-                                      {usr.total_reportes} reportes
-                                    </span>
-                                  </div>
+                                      {/* Etiqueta semántica */}
+                                      <div className="flex items-center justify-between text-[10px]">
+                                        <span
+                                          className={`font-bold ${
+                                            fiab >= 80
+                                              ? "text-emerald-700"
+                                              : fiab >= 50
+                                                ? "text-amber-700"
+                                                : "text-red-700"
+                                          }`}
+                                        >
+                                          {fiab >= 80
+                                            ? "Alta fiabilidad"
+                                            : fiab >= 50
+                                              ? "Atención / Reportes desestimados"
+                                              : "Baja fiabilidad / Posible reincidencia"}
+                                        </span>
+                                        <span className="text-slate-400">
+                                          {usr.total_reportes} reportes
+                                        </span>
+                                      </div>
+                                    </>
+                                  ) : (
+                                    <div className="flex items-center justify-between text-[10px] text-slate-400">
+                                      <span>Sin historial evaluable</span>
+                                      <span>{usr.total_reportes} reportes</span>
+                                    </div>
+                                  )}
                                 </div>
                               ) : (
-                                <div className="rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-xs text-slate-600">
+                                <div className="rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-xs text-slate-600 space-y-1">
                                   <span className="text-[11px] text-slate-500 block">
                                     Adscripción de Seguridad:
                                   </span>
-                                  <span className="font-semibold text-slate-800">
+                                  <span className="font-semibold text-slate-800 block">
                                     {usr.entidad_nombre || "Gobierno Central Metropolitano"}
+                                  </span>
+                                  <span className="text-[10px] text-slate-400 block">
+                                    Fiabilidad ciudadana: N/A
                                   </span>
                                 </div>
                               )}
@@ -1611,7 +1752,11 @@ export const AdminDashboardPage = () => {
                           <th className="px-4 py-3">Nombres y Apellidos</th>
                           <th className="px-4 py-3">Correo Electrónico</th>
                           <th className="px-4 py-3">Rol Institucional</th>
-                          <th className="px-4 py-3">Fiabilidad Ciudadana</th>
+                          <th className="px-4 py-3">
+                            {activeTab === "operadores"
+                              ? "Entidad Asignada"
+                              : "Fiabilidad Ciudadana"}
+                          </th>
                           <th className="px-4 py-3">Estado</th>
                           <th className="px-4 py-3 text-right">Acciones</th>
                         </tr>
@@ -1627,7 +1772,9 @@ export const AdminDashboardPage = () => {
                         ) : paginatedUsers.length ? (
                           paginatedUsers.map((usr) => {
                             const isCitizen = usr.rol === "CIUDADANO";
-                            const fiab = usr.fiabilidad_pct ?? 100;
+                            const hasFiabilidad =
+                              typeof usr.fiabilidad_pct === "number";
+                            const fiab = hasFiabilidad ? usr.fiabilidad_pct : null;
 
                             return (
                               <tr key={usr.id} className="hover:bg-slate-50/80 transition">
@@ -1657,35 +1804,43 @@ export const AdminDashboardPage = () => {
                                 </td>
                                 <td className="px-4 py-3">
                                   {isCitizen ? (
-                                    <div className="flex items-center gap-2">
-                                      <span
-                                        className={`font-mono text-xs font-bold ${fiab >= 80
-                                          ? "text-emerald-700"
-                                          : fiab >= 50
-                                            ? "text-amber-700"
-                                            : "text-red-700"
+                                    hasFiabilidad ? (
+                                      <div className="flex items-center gap-2">
+                                        <span
+                                          className={`font-mono text-xs font-bold ${
+                                            fiab >= 80
+                                              ? "text-emerald-700"
+                                              : fiab >= 50
+                                                ? "text-amber-700"
+                                                : "text-red-700"
                                           }`}
-                                      >
-                                        {fiab}%
-                                      </span>
-                                      <span
-                                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold border ${fiab >= 80
-                                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                          : fiab >= 50
-                                            ? "bg-amber-50 text-amber-700 border-amber-200"
-                                            : "bg-red-50 text-red-700 border-red-200"
+                                        >
+                                          {fiab}%
+                                        </span>
+                                        <span
+                                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
+                                            fiab >= 80
+                                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                              : fiab >= 50
+                                                ? "bg-amber-50 text-amber-700 border-amber-200"
+                                                : "bg-red-50 text-red-700 border-red-200"
                                           }`}
-                                      >
-                                        {fiab >= 80
-                                          ? "Alta"
-                                          : fiab >= 50
-                                            ? "Atención"
-                                            : "Baja"}
+                                        >
+                                          {fiab >= 80
+                                            ? "Alta"
+                                            : fiab >= 50
+                                              ? "Atención"
+                                              : "Baja"}
+                                        </span>
+                                      </div>
+                                    ) : (
+                                      <span className="text-[11px] font-medium text-slate-400">
+                                        Sin reportes
                                       </span>
-                                    </div>
+                                    )
                                   ) : (
-                                    <span className="text-[11px] text-slate-400">
-                                      Institucional
+                                    <span className="text-[11px] font-semibold text-slate-700">
+                                      {usr.entidad_nombre || "N/A"}
                                     </span>
                                   )}
                                 </td>
@@ -1763,7 +1918,8 @@ export const AdminDashboardPage = () => {
                   <span>
                     Mostrando {filteredUsers.length ? (pageUsers - 1) * PAGE_SIZE + 1 : 0} a{" "}
                     {Math.min(pageUsers * PAGE_SIZE, filteredUsers.length)} de{" "}
-                    {filteredUsers.length} usuarios
+                    {filteredUsers.length}{" "}
+                    {activeTab === "operadores" ? "operadores" : "ciudadanos"}
                   </span>
                   <div className="flex items-center gap-2">
                     <span>
@@ -1853,46 +2009,327 @@ export const AdminDashboardPage = () => {
 };
 
 /**
- * Modal de Creación / Edición de Entidad Pública con validaciones estrictas.
+ * Selector de coordenadas interactivo en Leaflet con clic y marcador arrastrable.
+ */
+const EntityLocationPickerMap = ({ lat, lng, onSelectCoords }) => {
+  const containerRef = useRef(null);
+  const mapRef = useRef(null);
+  const markerRef = useRef(null);
+  const onSelectRef = useRef(onSelectCoords);
+
+  useEffect(() => {
+    onSelectRef.current = onSelectCoords;
+  }, [onSelectCoords]);
+
+  const parsedLat = lat !== "" && lat !== null && lat !== undefined ? Number(lat) : NaN;
+  const parsedLng = lng !== "" && lng !== null && lng !== undefined ? Number(lng) : NaN;
+  const hasValidCoords =
+    Number.isFinite(parsedLat) &&
+    Number.isFinite(parsedLng) &&
+    parsedLat >= -90 &&
+    parsedLat <= 90 &&
+    parsedLng >= -180 &&
+    parsedLng <= 180;
+
+  const createDraggableIcon = () =>
+    L.divIcon({
+      className: "viaalerta-entity-picker-marker",
+      html: `
+        <div style="
+          width: 26px;
+          height: 26px;
+          border-radius: 9999px;
+          background: #081D30;
+          border: 3px solid #ffffff;
+          box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.32), 0 3px 8px rgba(15, 23, 42, 0.4);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        ">
+          <div style="width: 7px; height: 7px; border-radius: 9999px; background: #fbbf24;"></div>
+        </div>
+      `,
+      iconSize: [26, 26],
+      iconAnchor: [13, 13],
+    });
+
+  // Inicializar instancia Leaflet al montar el panel derecho del modal
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+
+    const initialCenter = hasValidCoords
+      ? [parsedLat, parsedLng]
+      : [-12.046374, -77.042793];
+
+    const map = L.map(containerRef.current, {
+      center: initialCenter,
+      zoom: hasValidCoords ? 14 : 12,
+      zoomControl: true,
+    });
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19,
+    }).addTo(map);
+
+    const placeOrMoveMarker = (latVal, lngVal) => {
+      if (markerRef.current) {
+        markerRef.current.setLatLng([latVal, lngVal]);
+      } else {
+        const marker = L.marker([latVal, lngVal], {
+          draggable: true,
+          icon: createDraggableIcon(),
+        }).addTo(map);
+        marker.on("dragend", () => {
+          const pos = marker.getLatLng();
+          onSelectRef.current?.(pos.lat, pos.lng);
+        });
+        markerRef.current = marker;
+      }
+    };
+
+    if (hasValidCoords) {
+      placeOrMoveMarker(parsedLat, parsedLng);
+    }
+
+    map.on("click", (e) => {
+      if (!e?.latlng) return;
+      const clickLat = Number(e.latlng.lat.toFixed(6));
+      const clickLng = Number(e.latlng.lng.toFixed(6));
+      placeOrMoveMarker(clickLat, clickLng);
+      onSelectRef.current?.(clickLat, clickLng);
+    });
+
+    mapRef.current = map;
+
+    const timer = setTimeout(() => {
+      map.invalidateSize();
+    }, 180);
+
+    return () => {
+      clearTimeout(timer);
+      map.remove();
+      mapRef.current = null;
+      markerRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sincronizar marcador y vista cuando cambian lat/lng desde GPS o edición manual
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !hasValidCoords) return;
+
+    if (markerRef.current) {
+      const current = markerRef.current.getLatLng();
+      if (
+        Math.abs(current.lat - parsedLat) > 0.000001 ||
+        Math.abs(current.lng - parsedLng) > 0.000001
+      ) {
+        markerRef.current.setLatLng([parsedLat, parsedLng]);
+      }
+    } else {
+      const marker = L.marker([parsedLat, parsedLng], {
+        draggable: true,
+        icon: createDraggableIcon(),
+      }).addTo(map);
+      marker.on("dragend", () => {
+        const pos = marker.getLatLng();
+        onSelectRef.current?.(pos.lat, pos.lng);
+      });
+      markerRef.current = marker;
+    }
+
+    map.setView([parsedLat, parsedLng], Math.max(map.getZoom(), 14), {
+      animate: true,
+    });
+  }, [hasValidCoords, parsedLat, parsedLng]);
+
+  return <div ref={containerRef} className="w-full h-full min-h-[340px]" />;
+};
+
+/**
+ * Modal de Creación / Edición de Entidad Pública con validaciones estrictas,
+ * distritos de cobertura editables y mapa Leaflet expandible hacia la derecha.
  */
 const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
   const [formData, setFormData] = useState({
-    nombre: initialData?.nombre_oficial || initialData?.nombre || initialData?.name || "",
+    nombre:
+      initialData?.nombre_oficial ||
+      initialData?.nombre ||
+      initialData?.name ||
+      "",
     sigla: initialData?.sigla || initialData?.acronym || "",
     ruc: initialData?.ruc || "",
-    tipo: initialData?.tipo || "MUNICIPALIDAD",
-    jurisdiccion: initialData?.jurisdiccion || initialData?.jurisdiccion_competencia || initialData?.jurisdiction || "",
-    email: initialData?.email_despacho || initialData?.email || initialData?.correo_despacho || "",
-    telefono: initialData?.telefono || initialData?.central_telefonica || initialData?.telefono_emergencia || initialData?.phone || "",
-    latitud: initialData?.latitud || "",
-    longitud: initialData?.longitud || "",
+    tipo: String(initialData?.tipo || "MUNICIPALIDAD").toUpperCase(),
+    jurisdiccion:
+      initialData?.jurisdiccion ||
+      initialData?.jurisdiccion_competencia ||
+      initialData?.jurisdiction ||
+      "",
+    email:
+      initialData?.email_despacho ||
+      initialData?.email ||
+      initialData?.correo_despacho ||
+      "",
+    telefono:
+      initialData?.telefono ||
+      initialData?.central_telefonica ||
+      initialData?.telefono_emergencia ||
+      initialData?.phone ||
+      "",
+    latitud:
+      initialData?.latitud !== null && initialData?.latitud !== undefined
+        ? String(initialData.latitud)
+        : "",
+    longitud:
+      initialData?.longitud !== null && initialData?.longitud !== undefined
+        ? String(initialData.longitud)
+        : "",
+    distritos_cobertura: normalizeDistritosList(
+      initialData?.distritos_cobertura,
+    ),
   });
 
+  const [distritoInput, setDistritoInput] = useState("");
+  const [showMap, setShowMap] = useState(false);
   const [touched, setTouched] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [obteniendoGps, setObteniendoGps] = useState(false);
+  const [gpsError, setGpsError] = useState("");
+  const [detectingDistrict, setDetectingDistrict] = useState(false);
+  const [districtFeedback, setDistrictFeedback] = useState("");
+  const districtReqSeqRef = useRef(0);
+
+  const appendDistritosToForm = useCallback((rawEntries) => {
+    const incoming = Array.isArray(rawEntries)
+      ? rawEntries
+      : String(rawEntries || "").split(",");
+    const cleaned = incoming.map((item) => item.trim()).filter(Boolean);
+    if (cleaned.length === 0) return;
+
+    setFormData((prev) => {
+      const existingKeys = new Set(
+        prev.distritos_cobertura.map((d) => normalizeTextKey(d)),
+      );
+      const next = [...prev.distritos_cobertura];
+      cleaned.forEach((dist) => {
+        const key = normalizeTextKey(dist);
+        if (key && !existingKeys.has(key)) {
+          existingKeys.add(key);
+          next.push(dist);
+        }
+      });
+      return { ...prev, distritos_cobertura: next };
+    });
+  }, []);
+
+  const handleAddDistritoInput = () => {
+    if (!distritoInput.trim()) return;
+    appendDistritosToForm(distritoInput);
+    setDistritoInput("");
+  };
+
+  const handleRemoveDistrito = (distToRemove) => {
+    setFormData((prev) => ({
+      ...prev,
+      distritos_cobertura: prev.distritos_cobertura.filter(
+        (d) => d !== distToRemove,
+      ),
+    }));
+  };
+
+  // Autocompletado de distrito vía Nominatim (backend) al ubicar en mapa o capturar GPS
+  const detectDistrictFromCoords = useCallback(
+    async (lat, lng) => {
+      const seq = ++districtReqSeqRef.current;
+      setDetectingDistrict(true);
+      setDistrictFeedback("");
+
+      try {
+        const res = await getUbicacionYJurisdiccion(lat, lng);
+        if (seq !== districtReqSeqRef.current) return;
+
+        const detectedDistrict = (
+          res?.distrito ||
+          res?.ubicacion?.distrito ||
+          ""
+        ).trim();
+
+        if (detectedDistrict) {
+          appendDistritosToForm([detectedDistrict]);
+          setDistrictFeedback(
+            `Distrito detectado y añadido a cobertura: ${detectedDistrict}`,
+          );
+        } else {
+          setDistrictFeedback(
+            "Coordenadas registradas. No se identificó un distrito automático; puedes agregarlo manualmente.",
+          );
+        }
+      } catch (err) {
+        if (seq !== districtReqSeqRef.current) return;
+        console.warn("No se pudo detectar el distrito automáticamente:", err);
+        setDistrictFeedback(
+          "No se pudo consultar el distrito automáticamente. Puedes ingresarlo manualmente.",
+        );
+      } finally {
+        if (seq === districtReqSeqRef.current) {
+          setDetectingDistrict(false);
+        }
+      }
+    },
+    [appendDistritosToForm],
+  );
+
+  const handleMapSelectCoords = useCallback(
+    (lat, lng) => {
+      const latStr = Number(lat).toFixed(6);
+      const lngStr = Number(lng).toFixed(6);
+      setGpsError("");
+      setFormData((prev) => ({
+        ...prev,
+        latitud: latStr,
+        longitud: lngStr,
+      }));
+      detectDistrictFromCoords(Number(latStr), Number(lngStr));
+    },
+    [detectDistrictFromCoords],
+  );
 
   const handleObtenerUbicacion = () => {
+    setGpsError("");
     if (!navigator.geolocation) {
-      alert("No se pudo obtener la geolocalización: El navegador no soporta geolocalización.");
+      setGpsError(
+        "El navegador no soporta geolocalización. Puedes ingresar las coordenadas manualmente o ubicarlas en el mapa.",
+      );
       return;
     }
     setObteniendoGps(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        const latStr = pos.coords.latitude.toFixed(6);
+        const lngStr = pos.coords.longitude.toFixed(6);
         setFormData((prev) => ({
           ...prev,
-          latitud: pos.coords.latitude.toFixed(6),
-          longitud: pos.coords.longitude.toFixed(6),
+          latitud: latStr,
+          longitud: lngStr,
         }));
         setObteniendoGps(false);
+        detectDistrictFromCoords(Number(latStr), Number(lngStr));
       },
       (err) => {
         setObteniendoGps(false);
-        alert("No se pudo obtener la geolocalización: " + err.message);
+        const isDenied = err?.code === 1;
+        setGpsError(
+          isDenied
+            ? "Permiso de ubicación denegado. Puedes ingresar las coordenadas manualmente o seleccionarlas en el mapa."
+            : "No se pudo obtener la geolocalización: " +
+                (err?.message || "tiempo de espera agotado."),
+        );
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      { enableHighAccuracy: true, timeout: 10000 },
     );
   };
 
@@ -1936,6 +2373,20 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
       errs.email = "Ingrese un correo electrónico de despacho válido.";
     }
 
+    // latitud y longitud: si se ingresan, deben ser números válidos en rango
+    if (String(formData.latitud).trim() !== "") {
+      const latNum = Number(formData.latitud);
+      if (!Number.isFinite(latNum) || latNum < -90 || latNum > 90) {
+        errs.latitud = "Latitud inválida (-90 a 90).";
+      }
+    }
+    if (String(formData.longitud).trim() !== "") {
+      const lngNum = Number(formData.longitud);
+      if (!Number.isFinite(lngNum) || lngNum < -180 || lngNum > 180) {
+        errs.longitud = "Longitud inválida (-180 a 180).";
+      }
+    }
+
     return errs;
   }, [formData]);
 
@@ -1956,6 +2407,8 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
       jurisdiccion: true,
       email: true,
       telefono: true,
+      latitud: true,
+      longitud: true,
     });
 
     if (!isFormValid) {
@@ -1963,10 +2416,39 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
       return;
     }
 
+    // Consolidar cualquier texto pendiente en el input de distritos
+    const finalDistritos = [...formData.distritos_cobertura];
+    if (distritoInput.trim()) {
+      const existingKeys = new Set(finalDistritos.map((d) => normalizeTextKey(d)));
+      distritoInput
+        .split(",")
+        .map((d) => d.trim())
+        .filter(Boolean)
+        .forEach((d) => {
+          const key = normalizeTextKey(d);
+          if (key && !existingKeys.has(key)) {
+            existingKeys.add(key);
+            finalDistritos.push(d);
+          }
+        });
+    }
+
     try {
       setSubmitting(true);
       setSubmitError("");
-      await onSave(formData);
+      await onSave({
+        ...formData,
+        tipo: String(formData.tipo || "MUNICIPALIDAD").toUpperCase(),
+        latitud:
+          String(formData.latitud).trim() !== ""
+            ? Number(formData.latitud)
+            : null,
+        longitud:
+          String(formData.longitud).trim() !== ""
+            ? Number(formData.longitud)
+            : null,
+        distritos_cobertura: finalDistritos,
+      });
     } catch (err) {
       setSubmitError(err.message || "Error al procesar la entidad pública.");
     } finally {
@@ -1981,7 +2463,11 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="relative w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-200">
+      <div
+        className={`relative w-full overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-200 transition-all duration-200 ${
+          showMap ? "max-w-5xl" : "max-w-lg"
+        }`}
+      >
         {/* Cabecera */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-[#081D30] px-5 py-4 text-white">
           <div className="flex items-center gap-2.5">
@@ -2007,267 +2493,451 @@ const EntityFormModal = ({ isOpen, initialData, onClose, onSave }) => {
           </button>
         </div>
 
-        {/* Formulario */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {submitError && (
-            <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 animate-in fade-in">
-              <AlertTriangle size={15} className="shrink-0 text-red-600" />
-              <span>{submitError}</span>
-            </div>
-          )}
-
-          {/* Nombre Oficial */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Razón Social / Nombre Oficial *
-            </label>
-            <input
-              type="text"
-              required
-              value={formData.nombre}
-              onBlur={() => handleBlur("nombre")}
-              onChange={(e) => {
-                setFormData({ ...formData, nombre: e.target.value });
-                if (touched.nombre) setSubmitError("");
-              }}
-              placeholder="Ej. Municipalidad Metropolitana de Lima"
-              className={`w-full rounded-xl border px-3.5 py-2 text-xs text-slate-800 outline-none transition focus:ring-1 ${touched.nombre && errors.nombre
-                ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
-                : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
-                }`}
-            />
-            {touched.nombre && errors.nombre && (
-              <p className="mt-1 text-[11px] text-red-600 font-medium">
-                {errors.nombre}
-              </p>
+        {/* Cuerpo: 1 columna normal o 2 columnas al expandir mapa a la derecha */}
+        <div
+          className={
+            showMap ? "grid grid-cols-1 lg:grid-cols-12" : "block"
+          }
+        >
+          {/* Columna Izquierda: Formulario */}
+          <form
+            onSubmit={handleSubmit}
+            className={`p-6 space-y-4 max-h-[82vh] overflow-y-auto ${
+              showMap ? "lg:col-span-7 lg:border-r lg:border-slate-200" : ""
+            }`}
+          >
+            {submitError && (
+              <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 animate-in fade-in">
+                <AlertTriangle size={15} className="shrink-0 text-red-600" />
+                <span>{submitError}</span>
+              </div>
             )}
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Sigla */}
+            {/* Nombre Oficial */}
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Sigla / Acrónimo *
+                Razón Social / Nombre Oficial *
               </label>
               <input
                 type="text"
                 required
-                value={formData.sigla}
-                onBlur={() => handleBlur("sigla")}
+                value={formData.nombre}
+                onBlur={() => handleBlur("nombre")}
                 onChange={(e) => {
-                  setFormData({
-                    ...formData,
-                    sigla: e.target.value.toUpperCase(),
-                  });
-                  if (touched.sigla) setSubmitError("");
+                  setFormData({ ...formData, nombre: e.target.value });
+                  if (touched.nombre) setSubmitError("");
                 }}
-                placeholder="Ej. MML, SEDAPAL"
-                className={`w-full rounded-xl border px-3.5 py-2 text-xs font-mono font-bold text-slate-800 outline-none uppercase transition focus:ring-1 ${touched.sigla && errors.sigla
-                  ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
-                  : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
-                  }`}
-              />
-              {touched.sigla && errors.sigla && (
-                <p className="mt-1 text-[11px] text-red-600 font-medium">
-                  {errors.sigla}
-                </p>
-              )}
-            </div>
-
-            {/* RUC (11 dígitos numéricos estrictos) */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                RUC Oficial (11 dígitos) *
-              </label>
-              <input
-                type="text"
-                required
-                maxLength={11}
-                inputMode="numeric"
-                value={formData.ruc}
-                onBlur={() => handleBlur("ruc")}
-                onChange={(e) => {
-                  const numOnly = e.target.value.replace(/\D/g, "").slice(0, 11);
-                  setFormData({ ...formData, ruc: numOnly });
-                  if (touched.ruc) setSubmitError("");
-                }}
-                placeholder="20131380951"
-                className={`w-full rounded-xl border px-3.5 py-2 text-xs font-mono font-bold text-slate-800 outline-none transition focus:ring-1 ${touched.ruc && errors.ruc
-                  ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
-                  : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
-                  }`}
-              />
-              {touched.ruc && errors.ruc && (
-                <p className="mt-1 text-[11px] text-red-600 font-medium">
-                  {errors.ruc}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Tipo Institucional */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Tipo Institucional *
-            </label>
-            <select
-              value={formData.tipo}
-              onChange={(e) => setFormData({ ...formData, tipo: e.target.value })}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
-            >
-              <option value="MUNICIPALIDAD">Municipalidad (Gobierno Local / MML)</option>
-              <option value="EMPRESA_ESTATAL">Empresa Estatal / Servicio de Saneamiento</option>
-            </select>
-          </div>
-
-          {/* Jurisdicción */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Jurisdicción y Competencia Técnica *
-            </label>
-            <input
-              type="text"
-              required
-              value={formData.jurisdiccion}
-              onBlur={() => handleBlur("jurisdiccion")}
-              onChange={(e) => {
-                setFormData({ ...formData, jurisdiccion: e.target.value });
-                if (touched.jurisdiccion) setSubmitError("");
-              }}
-              placeholder="Ej. Vías Metropolitanas, Cercado de Lima, etc."
-              className={`w-full rounded-xl border px-3.5 py-2 text-xs text-slate-800 outline-none transition focus:ring-1 ${touched.jurisdiccion && errors.jurisdiccion
-                ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
-                : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
+                placeholder="Ej. Municipalidad Metropolitana de Lima"
+                className={`w-full rounded-xl border px-3.5 py-2 text-xs text-slate-800 outline-none transition focus:ring-1 ${
+                  touched.nombre && errors.nombre
+                    ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
+                    : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
                 }`}
-            />
-            {touched.jurisdiccion && errors.jurisdiccion && (
-              <p className="mt-1 text-[11px] text-red-600 font-medium">
-                {errors.jurisdiccion}
-              </p>
-            )}
-          </div>
-
-          {/* Contacto: Email y Teléfono */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Correo Institucional de Despacho
-              </label>
-              <input
-                type="email"
-                value={formData.email}
-                onBlur={() => handleBlur("email")}
-                onChange={(e) => {
-                  setFormData({ ...formData, email: e.target.value });
-                  if (touched.email) setSubmitError("");
-                }}
-                placeholder="operaciones@entidad.gob.pe"
-                className={`w-full rounded-xl border px-3.5 py-2 text-xs text-slate-800 outline-none transition focus:ring-1 ${touched.email && errors.email
-                  ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
-                  : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
-                  }`}
               />
-              {touched.email && errors.email && (
+              {touched.nombre && errors.nombre && (
                 <p className="mt-1 text-[11px] text-red-600 font-medium">
-                  {errors.email}
+                  {errors.nombre}
                 </p>
               )}
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Sigla */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Sigla / Acrónimo *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formData.sigla}
+                  onBlur={() => handleBlur("sigla")}
+                  onChange={(e) => {
+                    setFormData({
+                      ...formData,
+                      sigla: e.target.value.toUpperCase(),
+                    });
+                    if (touched.sigla) setSubmitError("");
+                  }}
+                  placeholder="Ej. MML, SEDAPAL"
+                  className={`w-full rounded-xl border px-3.5 py-2 text-xs font-mono font-bold text-slate-800 outline-none uppercase transition focus:ring-1 ${
+                    touched.sigla && errors.sigla
+                      ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
+                      : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
+                  }`}
+                />
+                {touched.sigla && errors.sigla && (
+                  <p className="mt-1 text-[11px] text-red-600 font-medium">
+                    {errors.sigla}
+                  </p>
+                )}
+              </div>
+
+              {/* RUC (11 dígitos numéricos estrictos) */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  RUC Oficial (11 dígitos) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={11}
+                  inputMode="numeric"
+                  value={formData.ruc}
+                  onBlur={() => handleBlur("ruc")}
+                  onChange={(e) => {
+                    const numOnly = e.target.value.replace(/\D/g, "").slice(0, 11);
+                    setFormData({ ...formData, ruc: numOnly });
+                    if (touched.ruc) setSubmitError("");
+                  }}
+                  placeholder="20131380951"
+                  className={`w-full rounded-xl border px-3.5 py-2 text-xs font-mono font-bold text-slate-800 outline-none transition focus:ring-1 ${
+                    touched.ruc && errors.ruc
+                      ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
+                      : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
+                  }`}
+                />
+                {touched.ruc && errors.ruc && (
+                  <p className="mt-1 text-[11px] text-red-600 font-medium">
+                    {errors.ruc}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Tipo Institucional */}
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Central de Emergencias / Teléfono
+                Tipo Institucional *
               </label>
-              <input
-                type="text"
-                value={formData.telefono}
-                onChange={(e) => setFormData({ ...formData, telefono: e.target.value })}
-                placeholder="(01) 632-1300"
+              <select
+                value={formData.tipo}
+                onChange={(e) =>
+                  setFormData({ ...formData, tipo: e.target.value })
+                }
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
-              />
+              >
+                <option value="MUNICIPALIDAD">
+                  Municipalidad (Gobierno Local / Distrital)
+                </option>
+                <option value="EMPRESA_ESTATAL">
+                  Empresa Estatal / Servicio de Saneamiento
+                </option>
+              </select>
             </div>
-          </div>
 
-          {/* Campos de Geolocalización Institucional */}
-          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <MapPin size={14} className="text-blue-600" />
-                <span>Geolocalización Institucional</span>
+            {/* Jurisdicción */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Jurisdicción y Competencia Técnica *
               </label>
+              <input
+                type="text"
+                required
+                value={formData.jurisdiccion}
+                onBlur={() => handleBlur("jurisdiccion")}
+                onChange={(e) => {
+                  setFormData({ ...formData, jurisdiccion: e.target.value });
+                  if (touched.jurisdiccion) setSubmitError("");
+                }}
+                placeholder="Ej. Vías Metropolitanas, Cercado de Lima, etc."
+                className={`w-full rounded-xl border px-3.5 py-2 text-xs text-slate-800 outline-none transition focus:ring-1 ${
+                  touched.jurisdiccion && errors.jurisdiccion
+                    ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
+                    : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
+                }`}
+              />
+              {touched.jurisdiccion && errors.jurisdiccion && (
+                <p className="mt-1 text-[11px] text-red-600 font-medium">
+                  {errors.jurisdiccion}
+                </p>
+              )}
+            </div>
+
+            {/* Contacto: Email y Teléfono */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Correo Institucional de Despacho
+                </label>
+                <input
+                  type="email"
+                  value={formData.email}
+                  onBlur={() => handleBlur("email")}
+                  onChange={(e) => {
+                    setFormData({ ...formData, email: e.target.value });
+                    if (touched.email) setSubmitError("");
+                  }}
+                  placeholder="operaciones@entidad.gob.pe"
+                  className={`w-full rounded-xl border px-3.5 py-2 text-xs text-slate-800 outline-none transition focus:ring-1 ${
+                    touched.email && errors.email
+                      ? "border-red-300 bg-red-50/20 focus:border-red-500 focus:ring-red-200"
+                      : "border-slate-300 bg-white focus:border-blue-600 focus:ring-blue-600"
+                  }`}
+                />
+                {touched.email && errors.email && (
+                  <p className="mt-1 text-[11px] text-red-600 font-medium">
+                    {errors.email}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Central de Emergencias / Teléfono
+                </label>
+                <input
+                  type="text"
+                  value={formData.telefono}
+                  onChange={(e) =>
+                    setFormData({ ...formData, telefono: e.target.value })
+                  }
+                  placeholder="(01) 632-1300"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
+                />
+              </div>
+            </div>
+
+            {/* Campos de Geolocalización Institucional */}
+            <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <MapPin size={14} className="text-blue-600" />
+                  <span>Geolocalización Institucional</span>
+                </label>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleObtenerUbicacion}
+                    disabled={obteniendoGps}
+                    className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#081D30] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                  >
+                    {obteniendoGps ? (
+                      <Loader2 size={13} className="animate-spin text-white" />
+                    ) : (
+                      <MapPin size={13} className="text-amber-400" />
+                    )}
+                    <span>Capturar Coordenadas GPS</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowMap((prev) => !prev)}
+                    className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                      showMap
+                        ? "border-blue-600 bg-blue-50 text-blue-800"
+                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    <MapIcon size={13} />
+                    <span>{showMap ? "Ocultar Mapa" : "Ubicar en Mapa"}</span>
+                  </button>
+                </div>
+              </div>
+
+              {gpsError && (
+                <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px] text-red-700">
+                  <AlertTriangle
+                    size={14}
+                    className="mt-0.5 shrink-0 text-red-600"
+                  />
+                  <span>{gpsError}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Latitud
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={formData.latitud}
+                    onBlur={() => handleBlur("latitud")}
+                    onChange={(e) => {
+                      setFormData((prev) => ({
+                        ...prev,
+                        latitud: e.target.value,
+                      }));
+                      if (gpsError) setGpsError("");
+                    }}
+                    placeholder="-12.046374"
+                    className={`w-full rounded-xl border bg-white px-3 py-1.5 font-mono text-xs text-slate-800 outline-none transition focus:ring-1 ${
+                      touched.latitud && errors.latitud
+                        ? "border-red-300 focus:border-red-500 focus:ring-red-200"
+                        : "border-slate-300 focus:border-blue-600 focus:ring-blue-600"
+                    }`}
+                  />
+                  {touched.latitud && errors.latitud && (
+                    <p className="mt-1 text-[10px] text-red-600 font-medium">
+                      {errors.latitud}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Longitud
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={formData.longitud}
+                    onBlur={() => handleBlur("longitud")}
+                    onChange={(e) => {
+                      setFormData((prev) => ({
+                        ...prev,
+                        longitud: e.target.value,
+                      }));
+                      if (gpsError) setGpsError("");
+                    }}
+                    placeholder="-77.042793"
+                    className={`w-full rounded-xl border bg-white px-3 py-1.5 font-mono text-xs text-slate-800 outline-none transition focus:ring-1 ${
+                      touched.longitud && errors.longitud
+                        ? "border-red-300 focus:border-red-500 focus:ring-red-200"
+                        : "border-slate-300 focus:border-blue-600 focus:ring-blue-600"
+                    }`}
+                  />
+                  {touched.longitud && errors.longitud && (
+                    <p className="mt-1 text-[10px] text-red-600 font-medium">
+                      {errors.longitud}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Distritos de Cobertura (chips editables + autocompletado Nominatim) */}
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-slate-700">
+                  Distritos de Cobertura
+                </label>
+                {detectingDistrict && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700">
+                    <Loader2 size={12} className="animate-spin" />
+                    <span>Detectando distrito...</span>
+                  </span>
+                )}
+              </div>
+
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={distritoInput}
+                  onChange={(e) => setDistritoInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === ",") {
+                      e.preventDefault();
+                      handleAddDistritoInput();
+                    }
+                  }}
+                  placeholder="Escriba distritos (separados por coma) y pulse Enter..."
+                  className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddDistritoInput}
+                  className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                >
+                  Añadir
+                </button>
+              </div>
+
+              {districtFeedback && (
+                <p className="text-[11px] text-slate-600">{districtFeedback}</p>
+              )}
+
+              {formData.distritos_cobertura.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {formData.distritos_cobertura.map((distrito) => (
+                    <span
+                      key={distrito}
+                      className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-800"
+                    >
+                      <span>{distrito}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveDistrito(distrito)}
+                        className="rounded-full p-0.5 text-blue-600 hover:bg-blue-200/70 hover:text-blue-900 cursor-pointer"
+                        aria-label={`Quitar ${distrito}`}
+                      >
+                        <X size={11} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[11px] text-slate-400">
+                  Sin distritos asignados. Haz clic en el mapa, usa GPS o añádelos manualmente.
+                </p>
+              )}
+            </div>
+
+            {/* Botones con bloqueo estricto si el formulario no es válido */}
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
               <button
                 type="button"
-                onClick={handleObtenerUbicacion}
-                disabled={obteniendoGps}
-                className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#081D30] px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                onClick={onClose}
+                disabled={submitting}
+                className="rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
               >
-                {obteniendoGps ? (
-                  <Loader2 size={14} className="animate-spin text-white" />
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={!isFormValid || submitting}
+                className="flex items-center gap-1.5 rounded-xl bg-[#081D30] px-5 py-2.5 text-xs font-bold text-white shadow-md hover:bg-slate-800 active:scale-[0.98] transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 size={14} className="animate-spin" />
+                    <span>Procesando...</span>
+                  </>
                 ) : (
-                  <MapPin size={14} className="text-amber-400" />
+                  <>
+                    <CheckCircle2 size={15} />
+                    <span>{initialData ? "Guardar Cambios" : "Registrar Entidad"}</span>
+                  </>
                 )}
-                <span>Capturar Coordenadas GPS</span>
               </button>
             </div>
+          </form>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  Latitud
-                </label>
-                <input
-                  type="text"
-                  disabled
-                  value={formData.latitud}
-                  placeholder="-12.046374"
-                  className="w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-1.5 font-mono text-xs text-slate-700 cursor-not-allowed outline-hidden"
+          {/* Columna Derecha Expandible: Mapa Interactivo Leaflet */}
+          {showMap && (
+            <div className="lg:col-span-5 flex flex-col bg-slate-50 max-h-[82vh]">
+              <div className="border-b border-slate-200 bg-white px-4 py-3">
+                <p className="text-xs font-bold text-slate-800">
+                  Selector Geográfico Interactivo
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Haz clic en el mapa o arrastra el marcador para fijar coordenadas y detectar el distrito automáticamente.
+                </p>
+              </div>
+              <div className="flex-1 min-h-[340px]">
+                <EntityLocationPickerMap
+                  lat={formData.latitud}
+                  lng={formData.longitud}
+                  onSelectCoords={handleMapSelectCoords}
                 />
               </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  Longitud
-                </label>
-                <input
-                  type="text"
-                  disabled
-                  value={formData.longitud}
-                  placeholder="-77.042793"
-                  className="w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-1.5 font-mono text-xs text-slate-700 cursor-not-allowed outline-hidden"
-                />
+              <div className="border-t border-slate-200 bg-white px-4 py-2.5 text-[11px] font-mono text-slate-500 flex items-center justify-between gap-2">
+                <span>
+                  {formData.latitud && formData.longitud
+                    ? `${formData.latitud}, ${formData.longitud}`
+                    : "Sin punto fijado"}
+                </span>
+                {detectingDistrict && (
+                  <span className="font-sans font-semibold text-blue-600">
+                    Consultando distrito...
+                  </span>
+                )}
               </div>
             </div>
-          </div>
-
-          {/* Botones con bloqueo estricto si el formulario no es válido */}
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={submitting}
-              className="rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={!isFormValid || submitting}
-              className="flex items-center gap-1.5 rounded-xl bg-[#081D30] px-5 py-2.5 text-xs font-bold text-white shadow-md hover:bg-slate-800 active:scale-[0.98] transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 size={14} className="animate-spin" />
-                  <span>Procesando...</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 size={15} />
-                  <span>{initialData ? "Guardar Cambios" : "Registrar Entidad"}</span>
-                </>
-              )}
-            </button>
-          </div>
-        </form>
+          )}
+        </div>
       </div>
     </div>
   );

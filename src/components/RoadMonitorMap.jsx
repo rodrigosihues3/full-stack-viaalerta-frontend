@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { INCIDENT_STATUS } from "../services/mockData";
+import { INCIDENT_STATUS } from "../services/incidentService";
 
 const STATUS_MARKER_COLORS = {
   REGISTRADO: { bg: "#475569", border: "#1e293b", ring: "rgba(71,85,105,0.28)" },

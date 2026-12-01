@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useAuth } from "../context/AuthContext";
 import {
   AlertTriangle,
@@ -28,16 +28,17 @@ import {
 import { Security2FAModal } from "../components/Security2FAModal";
 import { RoadMonitorMap } from "../components/RoadMonitorMap";
 import {
-  INCIDENT_CATEGORIES,
   INCIDENT_STATUS,
-  ENTITIES,
-} from "../services/mockData";
-import {
+  SEVERITY_META,
+  normalizeSeverityKey,
   getIncidentes,
   getIncidentesCercanos,
   getIncidenteById,
+  getCategorias,
+  getUbicacionYJurisdiccion,
   createIncidente,
   confirmarIncidente,
+  actualizarEvidenciaIncidente,
   normalizeIncidente,
 } from "../services/incidentService";
 import {
@@ -51,12 +52,52 @@ import { getUserInitials } from "../services/authServices";
 import { getSocket } from "../services/socketService";
 
 const iconByName = { Cone, CircleDot, Droplets, HelpCircle, AlertTriangle };
+const iconByCategoryId = {
+  "CAT-01": Cone,
+  "CAT-02": AlertTriangle,
+  "CAT-03": CircleDot,
+  "CAT-04": Droplets,
+  "CAT-05": HelpCircle,
+};
 const categoryIconStyles = {
   "CAT-01": "border-amber-200 bg-amber-50 text-amber-600",
   "CAT-02": "border-orange-200 bg-orange-50 text-orange-600",
   "CAT-03": "border-red-200 bg-red-50 text-red-600",
   "CAT-04": "border-blue-200 bg-blue-50 text-blue-600",
   "CAT-05": "border-slate-300 bg-slate-100 text-slate-600",
+};
+
+const ALLOWED_PHOTO_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const MAX_DESCRIPTION_LENGTH = 300;
+
+const isValidHttpsUrl = (url) =>
+  typeof url === "string" && /^https:\/\/.+/i.test(url.trim());
+
+const canUpdateEvidenceStatus = (status) => {
+  const normalized = String(status || "").toUpperCase();
+  return normalized === "REGISTRADO" || normalized === "EVALUACION";
+};
+
+const getCategoryIconComponent = (category) => {
+  if (!category) return AlertTriangle;
+  return (
+    iconByName[category.iconName || category.icono] ||
+    iconByCategoryId[category.id] ||
+    AlertTriangle
+  );
+};
+
+const getCategoryCompetenceLabel = (categoryId) => {
+  const normalizedId = String(categoryId || "").toUpperCase();
+  if (normalizedId === "CAT-03" || normalizedId === "CAT-04") {
+    return "Competencia: SEDAPAL según zona";
+  }
+  return "Competencia: Municipalidad distrital";
 };
 
 const REFERENCE_ZONES = [
@@ -104,23 +145,34 @@ export const CitizenPortalPage = () => {
   const { user, logout, refreshProfile } = useAuth();
   const [incidents, setIncidents] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [incidentsError, setIncidentsError] = useState(null);
   const [currentScreen, setCurrentScreen] = useState("home");
+
+  // Catálogo real de categorías viales desde el backend
+  const [categories, setCategories] = useState([]);
+  const [isCategoriesLoading, setIsCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState(null);
 
   // Estados para creación de nuevo reporte
   const [selectedCategory, setSelectedCategory] = useState(null);
-  const [severity, setSeverity] = useState("Alta");
   const [description, setDescription] = useState("");
-  const [addressReference, setAddressReference] = useState(
-    "Coordenadas fijadas en vía pública"
-  );
-  const [districtName, setDistrictName] = useState("Cercado de Lima");
-  const [coordinates, setCoordinates] = useState({
-    lat: -12.046374,
-    lng: -77.042793,
-  });
-  const [photoPreview, setPhotoPreview] = useState(null);
+  const [addressReference, setAddressReference] = useState("");
+  const [districtName, setDistrictName] = useState("");
+  const [reportCoords, setReportCoords] = useState(null);
+  const [reportGeoStatus, setReportGeoStatus] = useState("idle"); // 'idle' | 'locating' | 'granted' | 'denied' | 'error'
+  const [reportGeoError, setReportGeoError] = useState(null);
+  const [isCheckingJurisdiction, setIsCheckingJurisdiction] = useState(false);
+  const [jurisdictionInfo, setJurisdictionInfo] = useState(null);
+  const [jurisdictionError, setJurisdictionError] = useState(null);
+
+  // Evidencia fotográfica real (File + ObjectURL)
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState(null);
+  const [photoError, setPhotoError] = useState(null);
+
   const [isLocating, setIsLocating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(null);
   const [showTransmitConfirm, setShowTransmitConfirm] = useState(false);
   const [successTicket, setSuccessTicket] = useState(null);
 
@@ -131,6 +183,7 @@ export const CitizenPortalPage = () => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isNotificationsLoading, setIsNotificationsLoading] = useState(false);
+  const [notificationsError, setNotificationsError] = useState(null);
   const [notificationTab, setNotificationTab] = useState("todas"); // 'todas' | 'no_leidas'
   const [realtimeToast, setRealtimeToast] = useState(null);
 
@@ -148,6 +201,7 @@ export const CitizenPortalPage = () => {
   const [monitorStatusFilter, setMonitorStatusFilter] = useState("ACTIVOS");
   const [nearbyIncidents, setNearbyIncidents] = useState([]);
   const [isNearbyLoading, setIsNearbyLoading] = useState(false);
+  const [nearbyError, setNearbyError] = useState(null);
   const [selectedMonitorIncident, setSelectedMonitorIncident] = useState(null);
   const [confirmingIncidentId, setConfirmingIncidentId] = useState(null);
   const [confirmFeedback, setConfirmFeedback] = useState(null);
@@ -156,21 +210,89 @@ export const CitizenPortalPage = () => {
   const [reportDetailModal, setReportDetailModal] = useState(null);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
 
+  // Modal de Subsanación / Actualización de Evidencia (Opción A)
+  const [evidenceEditIncident, setEvidenceEditIncident] = useState(null);
+  const [evidenceFile, setEvidenceFile] = useState(null);
+  const [evidencePreviewUrl, setEvidencePreviewUrl] = useState(null);
+  const [evidenceError, setEvidenceError] = useState(null);
+  const [isUploadingEvidence, setIsUploadingEvidence] = useState(false);
+  const [evidenceSuccessBanner, setEvidenceSuccessBanner] = useState(null);
+
+  // Secuenciador para evitar condiciones de carrera al consultar GPS/jurisdicción
+  const reportGeoSeqRef = useRef(0);
+
   // Iniciales dinámicas del usuario autenticado (Primera letra del primer nombre + Primera letra del primer apellido)
   const userInitials = useMemo(
     () => user?.initials || getUserInitials(user),
-    [user]
+    [user],
   );
 
-  // Cargar notificaciones desde Supabase vía Backend
+  // Liberar ObjectURL al cambiar la foto seleccionada o desmontar
+  useEffect(() => {
+    return () => {
+      if (photoPreviewUrl) {
+        URL.revokeObjectURL(photoPreviewUrl);
+      }
+    };
+  }, [photoPreviewUrl]);
+
+  // Liberar ObjectURL de subsanación de evidencia al cambiar o desmontar
+  useEffect(() => {
+    return () => {
+      if (evidencePreviewUrl) {
+        URL.revokeObjectURL(evidencePreviewUrl);
+      }
+    };
+  }, [evidencePreviewUrl]);
+
+  // Cargar catálogo real de categorías viales desde el backend
+  const fetchCategories = useCallback(async () => {
+    try {
+      setIsCategoriesLoading(true);
+      setCategoriesError(null);
+      const data = await getCategorias();
+      setCategories(data);
+    } catch (err) {
+      console.error("Error al consultar categorías viales:", err);
+      setCategoriesError(
+        err.message ||
+          "No se pudo cargar el catálogo de categorías desde el servidor.",
+      );
+    } finally {
+      setIsCategoriesLoading(false);
+    }
+  }, []);
+
+  // Cargar incidentes reales del portal
+  const fetchIncidents = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      setIncidentsError(null);
+      const incData = await getIncidentes();
+      setIncidents(incData);
+    } catch (err) {
+      console.error("Error al cargar incidentes del portal ciudadano:", err);
+      setIncidentsError(
+        err.message || "No se pudo consultar el historial de reportes.",
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  // Cargar notificaciones desde el Backend
   const fetchNotifications = useCallback(async () => {
     try {
       setIsNotificationsLoading(true);
+      setNotificationsError(null);
       const { notificaciones, noLeidasCount } = await getNotificaciones();
       setNotifications(notificaciones);
       setUnreadCount(noLeidasCount);
     } catch (err) {
       console.error("Error al consultar notificaciones:", err);
+      setNotificationsError(
+        err.message || "No se pudieron cargar tus notificaciones.",
+      );
     } finally {
       setIsNotificationsLoading(false);
     }
@@ -178,12 +300,21 @@ export const CitizenPortalPage = () => {
 
   // Consultar reportes cercanos reales desde el Backend
   const fetchNearbyReports = useCallback(
-    async (coords = monitorLocation, rad = radiusKm, cat = monitorCategoryFilter) => {
-      if (!coords || typeof coords.lat !== "number" || typeof coords.lng !== "number") {
+    async (
+      coords = monitorLocation,
+      rad = radiusKm,
+      cat = monitorCategoryFilter,
+    ) => {
+      if (
+        !coords ||
+        typeof coords.lat !== "number" ||
+        typeof coords.lng !== "number"
+      ) {
         return;
       }
       try {
         setIsNearbyLoading(true);
+        setNearbyError(null);
         const data = await getIncidentesCercanos({
           lat: coords.lat,
           lng: coords.lng,
@@ -193,11 +324,14 @@ export const CitizenPortalPage = () => {
         setNearbyIncidents(data);
       } catch (err) {
         console.error("Error al consultar incidentes cercanos:", err);
+        setNearbyError(
+          err.message || "No se pudieron consultar los incidentes cercanos.",
+        );
       } finally {
         setIsNearbyLoading(false);
       }
     },
-    [monitorLocation, radiusKm, monitorCategoryFilter]
+    [monitorLocation, radiusKm, monitorCategoryFilter],
   );
 
   // Solicitar geolocalización del navegador para el Monitor Vial
@@ -205,7 +339,7 @@ export const CitizenPortalPage = () => {
     if (!navigator.geolocation) {
       setGeoPermissionState("error");
       setGeoErrorMessage(
-        "Tu navegador no soporta geolocalización. Puedes seleccionar una zona de referencia o tocar cualquier punto del mapa."
+        "Tu navegador no soporta geolocalización. Puedes seleccionar una zona de referencia o tocar cualquier punto del mapa.",
       );
       return;
     }
@@ -222,7 +356,6 @@ export const CitizenPortalPage = () => {
           label: "Tu ubicación GPS actual",
         };
         setMonitorLocation(nextCoords);
-        setCoordinates({ lat: nextCoords.lat, lng: nextCoords.lng });
         setGeoPermissionState("granted");
         setGeoErrorMessage(null);
       },
@@ -232,38 +365,73 @@ export const CitizenPortalPage = () => {
         setGeoErrorMessage(
           isDenied
             ? "No se concedió el permiso de ubicación en el navegador. Puedes reintentar o explorar reportes seleccionando una zona de referencia abajo."
-            : "No se pudo obtener la señal GPS exacta en este momento. Se muestran los reportes usando la ubicación de referencia seleccionada."
+            : "No se pudo obtener la señal GPS exacta en este momento. Se muestran los reportes usando la ubicación de referencia seleccionada.",
         );
       },
       {
         enableHighAccuracy: true,
         timeout: 8000,
         maximumAge: 60000,
-      }
+      },
     );
   }, []);
 
-  // Carga inicial de incidentes, notificaciones, perfil y suscripción WebSocket
+  // Carga inicial de incidentes, categorías, notificaciones, perfil y suscripción WebSocket
   useEffect(() => {
     let isMounted = true;
 
     const loadInitialPortalData = async () => {
-      try {
-        const [incData, notifRes] = await Promise.all([
-          getIncidentes(),
-          getNotificaciones().catch(() => ({ notificaciones: [], noLeidasCount: 0 })),
-          refreshProfile?.(),
-        ]);
-        if (isMounted) {
-          setIncidents(incData);
-          setNotifications(notifRes.notificaciones || []);
-          setUnreadCount(notifRes.noLeidasCount || 0);
-        }
-      } catch (err) {
-        console.error("Error al cargar datos del portal ciudadano:", err);
-      } finally {
-        if (isMounted) setIsLoading(false);
+      setIsLoading(true);
+      setIsCategoriesLoading(true);
+      setIncidentsError(null);
+      setCategoriesError(null);
+      setNotificationsError(null);
+
+      const [incResult, catResult, notifResult] = await Promise.allSettled([
+        getIncidentes(),
+        getCategorias(),
+        getNotificaciones(),
+        refreshProfile?.(),
+      ]);
+
+      if (!isMounted) return;
+
+      if (incResult.status === "fulfilled") {
+        setIncidents(incResult.value);
+      } else {
+        console.error(
+          "Error al cargar incidentes del portal ciudadano:",
+          incResult.reason,
+        );
+        setIncidentsError(
+          incResult.reason?.message ||
+            "No se pudo consultar el historial de reportes.",
+        );
       }
+
+      if (catResult.status === "fulfilled") {
+        setCategories(catResult.value);
+      } else {
+        console.error("Error al cargar categorías viales:", catResult.reason);
+        setCategoriesError(
+          catResult.reason?.message ||
+            "No se pudo cargar el catálogo de categorías desde el servidor.",
+        );
+      }
+
+      if (notifResult.status === "fulfilled") {
+        setNotifications(notifResult.value?.notificaciones || []);
+        setUnreadCount(notifResult.value?.noLeidasCount || 0);
+      } else {
+        console.error("Error al cargar notificaciones:", notifResult.reason);
+        setNotificationsError(
+          notifResult.reason?.message ||
+            "No se pudieron cargar tus notificaciones.",
+        );
+      }
+
+      setIsLoading(false);
+      setIsCategoriesLoading(false);
     };
 
     loadInitialPortalData();
@@ -279,7 +447,6 @@ export const CitizenPortalPage = () => {
             label: "Tu ubicación GPS actual",
           };
           setMonitorLocation(nextCoords);
-          setCoordinates({ lat: nextCoords.lat, lng: nextCoords.lng });
           setGeoPermissionState("granted");
           setGeoErrorMessage(null);
         },
@@ -290,10 +457,10 @@ export const CitizenPortalPage = () => {
           setGeoErrorMessage(
             isDenied
               ? "No se concedió el permiso de ubicación en el navegador. Puedes reintentar o explorar reportes seleccionando una zona de referencia abajo."
-              : "No se pudo obtener la señal GPS exacta en este momento. Se muestran los reportes usando la ubicación de referencia seleccionada."
+              : "No se pudo obtener la señal GPS exacta en este momento. Se muestran los reportes usando la ubicación de referencia seleccionada.",
           );
         },
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
       );
     }
 
@@ -354,6 +521,54 @@ export const CitizenPortalPage = () => {
       setNearbyIncidents(updateList);
     };
 
+    const handleIncidenteActualizado = (rawPayload) => {
+      const normalized = normalizeIncidente(rawPayload?.incidente || rawPayload);
+      if (!normalized?.id) return;
+
+      const mergeUpdated = (list) =>
+        list.map((item) =>
+          item.id === normalized.id || item._id === normalized.id
+            ? {
+                ...item,
+                ...normalized,
+                distanceKm: item.distanceKm ?? normalized.distanceKm,
+                distancia_km: item.distancia_km ?? normalized.distancia_km,
+                historial:
+                  Array.isArray(normalized.historial) &&
+                  normalized.historial.length > 0
+                    ? normalized.historial
+                    : item.historial || [],
+              }
+            : item,
+        );
+
+      setIncidents(mergeUpdated);
+      setNearbyIncidents(mergeUpdated);
+      setSelectedMonitorIncident((curr) =>
+        curr && (curr.id === normalized.id || curr._id === normalized.id)
+          ? {
+              ...curr,
+              ...normalized,
+              distanceKm: curr.distanceKm ?? normalized.distanceKm,
+              distancia_km: curr.distancia_km ?? normalized.distancia_km,
+            }
+          : curr,
+      );
+      setReportDetailModal((curr) =>
+        curr && (curr.id === normalized.id || curr._id === normalized.id)
+          ? {
+              ...curr,
+              ...normalized,
+              historial:
+                Array.isArray(normalized.historial) &&
+                normalized.historial.length > 0
+                  ? normalized.historial
+                  : curr.historial || [],
+            }
+          : curr,
+      );
+    };
+
     const handleNuevaNotificacion = (rawNotif) => {
       const notif = normalizeNotificacion(rawNotif);
       if (!notif) return;
@@ -368,6 +583,7 @@ export const CitizenPortalPage = () => {
 
     socket.on("incidente:creado", handleNuevoIncidente);
     socket.on("incidente:estado_actualizado", handleEstadoActualizado);
+    socket.on("incidente:actualizado", handleIncidenteActualizado);
     socket.on("incidente:confirmado", handleConfirmado);
     socket.on("notificacion:nueva", handleNuevaNotificacion);
 
@@ -375,6 +591,7 @@ export const CitizenPortalPage = () => {
       isMounted = false;
       socket.off("incidente:creado", handleNuevoIncidente);
       socket.off("incidente:estado_actualizado", handleEstadoActualizado);
+      socket.off("incidente:actualizado", handleIncidenteActualizado);
       socket.off("incidente:confirmado", handleConfirmado);
       socket.off("notificacion:nueva", handleNuevaNotificacion);
     };
@@ -396,13 +613,22 @@ export const CitizenPortalPage = () => {
       lat: monitorLocation.lat,
       lng: monitorLocation.lng,
       radio: radiusKm,
-      categoriaId: monitorCategoryFilter !== "TODAS" ? monitorCategoryFilter : null,
+      categoriaId:
+        monitorCategoryFilter !== "TODAS" ? monitorCategoryFilter : null,
     })
       .then((data) => {
-        if (active) setNearbyIncidents(data);
+        if (active) {
+          setNearbyIncidents(data);
+          setNearbyError(null);
+        }
       })
       .catch((err) => {
         console.error("Error al consultar incidentes cercanos:", err);
+        if (active) {
+          setNearbyError(
+            err.message || "No se pudieron consultar los incidentes cercanos.",
+          );
+        }
       });
     return () => {
       active = false;
@@ -416,29 +642,108 @@ export const CitizenPortalPage = () => {
     }
   }, [currentScreen, refreshProfile]);
 
-  // Captura de coordenadas al abrir el formulario de confirmación de reporte
-  useEffect(() => {
-    if (currentScreen !== "confirm_report" || !navigator.geolocation) return;
-    let active = true;
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        if (!active) return;
-        setCoordinates({
-          lat: Number(position.coords.latitude.toFixed(6)),
-          lng: Number(position.coords.longitude.toFixed(6)),
-        });
+  // Verificar dirección real (Nominatim) y cobertura de jurisdicción vía backend
+  const verifyLocationAndJurisdiction = useCallback(
+    async (lat, lng, categoryId, requestSeq = null) => {
+      const seq = requestSeq ?? ++reportGeoSeqRef.current;
+      setIsCheckingJurisdiction(true);
+      setJurisdictionError(null);
+      setJurisdictionInfo(null);
+
+      try {
+        const res = await getUbicacionYJurisdiccion(lat, lng, categoryId);
+        if (seq !== reportGeoSeqRef.current) return;
+
+        const detectedDistrict =
+          res?.distrito || res?.ubicacion?.distrito || "";
+        const detectedAddress =
+          res?.direccion_referencial ||
+          res?.direccion ||
+          res?.ubicacion?.direccion_referencial ||
+          "";
+
+        if (detectedDistrict) {
+          setDistrictName(detectedDistrict);
+        }
+        if (detectedAddress) {
+          setAddressReference(detectedAddress);
+        }
+        setJurisdictionInfo(res);
+      } catch (err) {
+        if (seq !== reportGeoSeqRef.current) return;
+        console.error("Error al verificar ubicación y jurisdicción:", err);
+        setJurisdictionInfo(null);
+        setJurisdictionError(
+          err.message ||
+            "No fue posible verificar la cobertura y dirección en el servidor.",
+        );
+      } finally {
+        if (seq === reportGeoSeqRef.current) {
+          setIsCheckingJurisdiction(false);
+        }
+      }
+    },
+    [],
+  );
+
+  // Captura de GPS del dispositivo para el formulario de reporte (sin fallback silencioso)
+  const requestReportGeolocation = useCallback(
+    (categoryId) => {
+      const seq = ++reportGeoSeqRef.current;
+      setReportGeoError(null);
+      setJurisdictionInfo(null);
+      setJurisdictionError(null);
+      setSubmitError(null);
+
+      if (!navigator.geolocation) {
         setIsLocating(false);
-      },
-      () => {
-        if (!active) return;
-        setIsLocating(false);
-      },
-      { timeout: 7000 }
-    );
-    return () => {
-      active = false;
-    };
-  }, [currentScreen]);
+        setReportCoords(null);
+        setReportGeoStatus("error");
+        setReportGeoError(
+          "Tu navegador no soporta geolocalización. Se requieren coordenadas válidas para emitir un reporte.",
+        );
+        return;
+      }
+
+      setIsLocating(true);
+      setReportCoords(null);
+      setReportGeoStatus("locating");
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          if (seq !== reportGeoSeqRef.current) return;
+          const nextCoords = {
+            lat: Number(position.coords.latitude.toFixed(6)),
+            lng: Number(position.coords.longitude.toFixed(6)),
+          };
+          setReportCoords(nextCoords);
+          setReportGeoStatus("granted");
+          setReportGeoError(null);
+          setIsLocating(false);
+          verifyLocationAndJurisdiction(
+            nextCoords.lat,
+            nextCoords.lng,
+            categoryId,
+            seq,
+          );
+        },
+        (err) => {
+          if (seq !== reportGeoSeqRef.current) return;
+          const isDenied = err?.code === 1;
+          setIsLocating(false);
+          setReportCoords(null);
+          setReportGeoStatus(isDenied ? "denied" : "error");
+          setReportGeoError(
+            isDenied
+              ? "Permiso de ubicación denegado. Habilita el acceso al GPS en tu navegador y pulsa Reintentar GPS para continuar."
+              : "No se pudo obtener una señal GPS válida (tiempo de espera agotado o señal no disponible). Reintenta para obtener tu ubicación exacta.",
+          );
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+      );
+    },
+    [verifyLocationAndJurisdiction],
+  );
 
   // Filtrar reportes que pertenecen al ciudadano autenticado
   const citizenIncidents = useMemo(
@@ -451,22 +756,24 @@ export const CitizenPortalPage = () => {
           (user?.dni &&
             (incident.citizenDni === user.dni ||
               String(incident.ciudadano_dni) === String(user.dni))) ||
-          (user?.email && incident.usuario_email === user.email)
+          (user?.email &&
+            (incident.citizenEmail === user.email ||
+              incident.usuario_email === user.email)),
       ),
-    [incidents, user]
+    [incidents, user],
   );
 
   // KPIs personales del ciudadano para el Dashboard
   const citizenStats = useMemo(() => {
     const total = citizenIncidents.length;
     const enEvaluacion = citizenIncidents.filter(
-      (i) => i.status === "REGISTRADO" || i.status === "EVALUACION"
+      (i) => i.status === "REGISTRADO" || i.status === "EVALUACION",
     ).length;
     const enReparacion = citizenIncidents.filter(
-      (i) => i.status === "REPARACION"
+      (i) => i.status === "REPARACION",
     ).length;
     const resueltos = citizenIncidents.filter(
-      (i) => i.status === "RESUELTO"
+      (i) => i.status === "RESUELTO",
     ).length;
     return { total, enEvaluacion, enReparacion, resueltos };
   }, [citizenIncidents]);
@@ -492,11 +799,28 @@ export const CitizenPortalPage = () => {
     });
   }, [nearbyIncidents, monitorStatusFilter]);
 
-  const assignedEntity =
-    selectedCategory?.entityId === "ENT-SEDAPAL-NORTE" ||
-    selectedCategory?.entityId === "ENT-SEDAPAL"
-      ? ENTITIES.SEDAPAL
-      : ENTITIES.MML;
+  const resolvedAssignedEntity =
+    jurisdictionInfo?.cobertura === true
+      ? jurisdictionInfo?.entidad_asignada || jurisdictionInfo?.entidad || null
+      : null;
+
+  const assignedEntityLabel = resolvedAssignedEntity
+    ? [
+        resolvedAssignedEntity.nombre || resolvedAssignedEntity.nombre_oficial,
+        resolvedAssignedEntity.sigla
+          ? `(${resolvedAssignedEntity.sigla})`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : null;
+
+  const isReportSubmitBlocked =
+    isSubmitting ||
+    isLocating ||
+    isCheckingJurisdiction ||
+    !reportCoords ||
+    jurisdictionInfo?.cobertura !== true;
 
   // Marcar una notificación como leída
   const handleMarkAsRead = async (notifId) => {
@@ -504,12 +828,15 @@ export const CitizenPortalPage = () => {
       await markNotificacionAsRead(notifId);
       setNotifications((prev) =>
         prev.map((n) =>
-          n.id === notifId ? { ...n, is_read: true, leido: true } : n
-        )
+          n.id === notifId ? { ...n, is_read: true, leido: true } : n,
+        ),
       );
       setUnreadCount((prev) => Math.max(0, prev - 1));
     } catch (err) {
       console.error("Error al marcar notificación como leída:", err);
+      setNotificationsError(
+        err.message || "No se pudo marcar la notificación como leída.",
+      );
     }
   };
 
@@ -518,11 +845,18 @@ export const CitizenPortalPage = () => {
     try {
       await markAllNotificacionesAsRead();
       setNotifications((prev) =>
-        prev.map((n) => ({ ...n, is_read: true, leido: true }))
+        prev.map((n) => ({ ...n, is_read: true, leido: true })),
       );
       setUnreadCount(0);
     } catch (err) {
-      console.error("Error al marcar todas las notificaciones como leídas:", err);
+      console.error(
+        "Error al marcar todas las notificaciones como leídas:",
+        err,
+      );
+      setNotificationsError(
+        err.message ||
+          "No se pudieron marcar todas las notificaciones como leídas.",
+      );
     }
   };
 
@@ -533,7 +867,9 @@ export const CitizenPortalPage = () => {
 
     if (!targetId && fallbackTicketFolio) {
       const found = incidents.find(
-        (i) => i.ticketNumber === fallbackTicketFolio || i.folio === fallbackTicketFolio
+        (i) =>
+          i.ticketNumber === fallbackTicketFolio ||
+          i.folio === fallbackTicketFolio,
       );
       targetId = found?.id;
     }
@@ -568,13 +904,17 @@ export const CitizenPortalPage = () => {
   const handleSelectNotification = async (notif) => {
     if (!notif) return;
     if (!notif.is_read) {
-      handleMarkAsRead(notif.id);
+      try {
+        await handleMarkAsRead(notif.id);
+      } catch (err) {
+        console.error("Error al marcar notificación seleccionada:", err);
+      }
     }
     setRealtimeToast(null);
     if (notif.report_id || notif.ticket_folio || notif.incidente_id) {
       await openReportDetail(
         notif.report_id || notif.incidente_id,
-        notif.ticket_folio
+        notif.ticket_folio,
       );
     }
   };
@@ -587,13 +927,13 @@ export const CitizenPortalPage = () => {
       setConfirmFeedback(null);
       const res = await confirmarIncidente(incident.id);
       const nuevoTotal =
-        res?.confirmaciones_count ?? (incident.confirmaciones_count || 1) + 1;
+        res?.confirmaciones_count ?? (incident.confirmaciones_count ?? 0) + 1;
 
       const updateCount = (list) =>
         list.map((item) =>
           item.id === incident.id
             ? { ...item, confirmaciones_count: nuevoTotal }
-            : item
+            : item,
         );
 
       setNearbyIncidents(updateCount);
@@ -607,7 +947,8 @@ export const CitizenPortalPage = () => {
       setConfirmFeedback({
         type: "success",
         incidentId: incident.id,
-        message: "Has confirmado este incidente vial. ¡Gracias por tu participación!",
+        message:
+          "Has confirmado este incidente vial. ¡Gracias por tu participación!",
       });
     } catch (err) {
       setConfirmFeedback({
@@ -620,49 +961,191 @@ export const CitizenPortalPage = () => {
     }
   };
 
+  const handleRemovePhoto = () => {
+    setPhotoFile(null);
+    setPhotoPreviewUrl(null);
+    setPhotoError(null);
+  };
+
+  // Flujo de Subsanación / Actualización de Evidencia Fotográfica (Opción A)
+  const openEvidenceModal = (incident) => {
+    if (!incident || !canUpdateEvidenceStatus(incident.status)) return;
+    setEvidenceEditIncident(incident);
+    setEvidenceFile(null);
+    setEvidencePreviewUrl(null);
+    setEvidenceError(null);
+  };
+
+  const closeEvidenceModal = () => {
+    if (isUploadingEvidence) return;
+    setEvidenceEditIncident(null);
+    setEvidenceFile(null);
+    setEvidencePreviewUrl(null);
+    setEvidenceError(null);
+  };
+
+  const handleEvidenceFileSelect = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!ALLOWED_PHOTO_MIME_TYPES.has(file.type)) {
+      setEvidenceError(
+        "Formato no permitido. Adjunte una imagen JPG, PNG o WebP.",
+      );
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > MAX_PHOTO_BYTES) {
+      setEvidenceError(
+        "La imagen excede el límite permitido de 5 MB. Seleccione una fotografía más ligera.",
+      );
+      event.target.value = "";
+      return;
+    }
+
+    setEvidenceError(null);
+    setEvidenceFile(file);
+    setEvidencePreviewUrl(URL.createObjectURL(file));
+    event.target.value = "";
+  };
+
+  const handleClearEvidenceFile = () => {
+    setEvidenceFile(null);
+    setEvidencePreviewUrl(null);
+    setEvidenceError(null);
+  };
+
+  const handleSubmitEvidenceUpdate = async () => {
+    if (!evidenceEditIncident?.id || !evidenceFile || isUploadingEvidence) {
+      return;
+    }
+
+    try {
+      setIsUploadingEvidence(true);
+      setEvidenceError(null);
+
+      const updated = await actualizarEvidenciaIncidente(
+        evidenceEditIncident.id,
+        evidenceFile,
+      );
+
+      if (updated?.id) {
+        const applyUpdate = (list) =>
+          list.map((item) =>
+            item.id === updated.id
+              ? {
+                  ...item,
+                  ...updated,
+                  distanceKm: item.distanceKm ?? updated.distanceKm,
+                  distancia_km: item.distancia_km ?? updated.distancia_km,
+                  historial:
+                    Array.isArray(updated.historial) &&
+                    updated.historial.length > 0
+                      ? updated.historial
+                      : item.historial || [],
+                }
+              : item,
+          );
+
+        setIncidents(applyUpdate);
+        setNearbyIncidents(applyUpdate);
+        setReportDetailModal((curr) =>
+          curr && curr.id === updated.id
+            ? {
+                ...curr,
+                ...updated,
+                historial:
+                  Array.isArray(updated.historial) &&
+                  updated.historial.length > 0
+                    ? updated.historial
+                    : curr.historial || [],
+              }
+            : curr,
+        );
+      }
+
+      setEvidenceSuccessBanner({
+        incidentId: evidenceEditIncident.id,
+        message: "Evidencia fotográfica actualizada y enviada a re-evaluación.",
+      });
+      setEvidenceEditIncident(null);
+      setEvidenceFile(null);
+      setEvidencePreviewUrl(null);
+    } catch (err) {
+      console.error("Error al actualizar evidencia fotográfica:", err);
+      setEvidenceError(
+        err.message ||
+          "No se pudo actualizar la evidencia fotográfica. Intente nuevamente.",
+      );
+    } finally {
+      setIsUploadingEvidence(false);
+    }
+  };
+
   const selectCategory = (category) => {
     setSelectedCategory(category);
-    setSeverity(category.defaultSeverity || "Media");
-    setIsLocating(true);
+    setDescription("");
+    setDistrictName("");
+    setAddressReference("");
+    setPhotoFile(null);
+    setPhotoPreviewUrl(null);
+    setPhotoError(null);
+    setSubmitError(null);
     setCurrentScreen("confirm_report");
+    requestReportGeolocation(category.id);
   };
 
   const uploadPhoto = (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => setPhotoPreview(reader.result);
-    reader.readAsDataURL(file);
+
+    if (!ALLOWED_PHOTO_MIME_TYPES.has(file.type)) {
+      setPhotoError(
+        "Formato no permitido. Adjunte una imagen JPG, PNG o WebP.",
+      );
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > MAX_PHOTO_BYTES) {
+      setPhotoError(
+        "La imagen excede el límite permitido de 5 MB. Seleccione una fotografía más ligera.",
+      );
+      event.target.value = "";
+      return;
+    }
+
+    setPhotoError(null);
+    setPhotoFile(file);
+    setPhotoPreviewUrl(URL.createObjectURL(file));
+    event.target.value = "";
   };
 
   const submitReport = async () => {
-    if (!selectedCategory) return;
+    if (
+      !selectedCategory ||
+      !reportCoords ||
+      jurisdictionInfo?.cobertura !== true
+    ) {
+      return;
+    }
+
     try {
       setIsSubmitting(true);
+      setSubmitError(null);
+
       const ticket = await createIncidente({
-        citizenDni: user?.dni,
-        categoryId: selectedCategory.id,
         categoria_id: selectedCategory.id,
-        district: districtName.trim() || "Cercado de Lima",
-        distrito: districtName.trim() || "Cercado de Lima",
-        address:
-          addressReference.trim() || "Coordenadas fijadas en vía pública",
+        latitud: reportCoords.lat,
+        longitud: reportCoords.lng,
+        distrito: districtName.trim(),
         direccion_referencial:
-          addressReference.trim() || "Coordenadas fijadas en vía pública",
-        lat: coordinates.lat,
-        latitud: coordinates.lat,
-        lng: coordinates.lng,
-        longitud: coordinates.lng,
-        severity,
-        severidad: severity,
-        description:
-          description.trim() ||
-          "Reporte generado sin comentarios complementarios.",
-        observaciones_ciudadano:
-          description.trim() ||
-          "Reporte generado sin comentarios complementarios.",
-        photoUrl: photoPreview,
-        foto_url: photoPreview,
+          addressReference.trim() || "Ubicación georreferenciada",
+        observaciones_ciudadano: description
+          .trim()
+          .slice(0, MAX_DESCRIPTION_LENGTH),
+        fotoFile: photoFile,
       });
 
       setIncidents((prev) => {
@@ -670,17 +1153,36 @@ export const CitizenPortalPage = () => {
         return [ticket, ...prev];
       });
 
-      fetchNotifications();
-      fetchNearbyReports();
+      try {
+        await fetchNotifications();
+      } catch (notifErr) {
+        console.warn("No se pudo actualizar notificaciones tras envío:", notifErr);
+      }
+
+      try {
+        await fetchNearbyReports();
+      } catch (nearbyErr) {
+        console.warn("No se pudo actualizar reportes cercanos tras envío:", nearbyErr);
+      }
 
       setSuccessTicket(ticket);
       setShowTransmitConfirm(false);
       setSelectedCategory(null);
       setDescription("");
-      setPhotoPreview(null);
+      setDistrictName("");
+      setAddressReference("");
+      setReportCoords(null);
+      setJurisdictionInfo(null);
+      setPhotoFile(null);
+      setPhotoPreviewUrl(null);
+      setPhotoError(null);
     } catch (err) {
       console.error("Error al transmitir reporte:", err);
-      alert(err.message || "Error al transmitir el reporte al servidor.");
+      setShowTransmitConfirm(false);
+      setSubmitError(
+        err.message ||
+          "No se pudo transmitir el reporte al servidor. Verifique su conexión e intente nuevamente.",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -828,26 +1330,44 @@ export const CitizenPortalPage = () => {
                   <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-300">
                     Acceso rápido por categoría frecuente:
                   </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {INCIDENT_CATEGORIES.slice(0, 4).map((category) => {
-                      const Icon = iconByName[category.iconName] || AlertTriangle;
-                      return (
-                        <button
-                          key={category.id}
-                          type="button"
-                          onClick={() => selectCategory(category)}
-                          className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-2 text-left hover:bg-white/15 hover:border-white/25 active:scale-[0.97] transition cursor-pointer"
-                        >
-                          <div className="rounded-lg bg-white/10 p-1.5 text-blue-300 shrink-0">
-                            <Icon size={15} />
-                          </div>
-                          <span className="line-clamp-2 text-[11px] font-semibold text-slate-100 leading-tight">
-                            {category.name}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {isCategoriesLoading ? (
+                    <div className="flex items-center gap-2 py-3 text-[11px] text-slate-300">
+                      <Loader2 size={14} className="animate-spin" />
+                      <span>Cargando categorías viales...</span>
+                    </div>
+                  ) : categoriesError ? (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-100">
+                      <span>No se pudo cargar el catálogo.</span>
+                      <button
+                        type="button"
+                        onClick={fetchCategories}
+                        className="shrink-0 rounded-md bg-white/15 px-2.5 py-1 font-bold text-white hover:bg-white/25 transition cursor-pointer"
+                      >
+                        Reintentar
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2">
+                      {categories.slice(0, 4).map((category) => {
+                        const Icon = getCategoryIconComponent(category);
+                        return (
+                          <button
+                            key={category.id}
+                            type="button"
+                            onClick={() => selectCategory(category)}
+                            className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-2 text-left hover:bg-white/15 hover:border-white/25 active:scale-[0.97] transition cursor-pointer"
+                          >
+                            <div className="rounded-lg bg-white/10 p-1.5 text-blue-300 shrink-0">
+                              <Icon size={15} />
+                            </div>
+                            <span className="line-clamp-2 text-[11px] font-semibold text-slate-100 leading-tight">
+                              {category.name}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </section>
 
@@ -939,6 +1459,22 @@ export const CitizenPortalPage = () => {
             </div>
 
             {/* Lista de Notificaciones */}
+            {notificationsError && (
+              <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle size={15} className="mt-0.5 shrink-0 text-red-600" />
+                  <span>{notificationsError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={fetchNotifications}
+                  className="shrink-0 rounded-lg border border-red-300 bg-white px-2.5 py-1 text-[11px] font-bold text-red-700 hover:bg-red-100 cursor-pointer"
+                >
+                  Reintentar
+                </button>
+              </div>
+            )}
+
             {isNotificationsLoading ? (
               <div className="py-12 text-center text-xs text-slate-500">
                 <Loader2
@@ -1170,43 +1706,72 @@ export const CitizenPortalPage = () => {
                 Seleccione el tipo de daño vial
               </h2>
             </div>
-            <div className="space-y-2.5">
-              {INCIDENT_CATEGORIES.map((category) => {
-                const Icon = iconByName[category.iconName] || AlertTriangle;
-                const entityName =
-                  category.entityId === "ENT-SEDAPAL-NORTE"
-                    ? "Sedapal"
-                    : "Municipalidad de Lima";
-                return (
-                  <button
-                    key={category.id}
-                    type="button"
-                    onClick={() => selectCategory(category)}
-                    className="flex w-full items-center justify-between rounded-xl border border-slate-300 bg-white p-4 text-left shadow-2xs transition hover:border-[#081D30] cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`rounded-lg border p-2.5 ${
-                          categoryIconStyles[category.id] ||
-                          categoryIconStyles["CAT-05"]
-                        }`}
-                      >
-                        <Icon size={21} />
+
+            {isCategoriesLoading ? (
+              <div className="py-12 text-center text-xs text-slate-500">
+                <Loader2
+                  size={22}
+                  className="mx-auto mb-2 animate-spin text-[#081D30]"
+                />
+                Cargando catálogo de categorías desde el servidor...
+              </div>
+            ) : categoriesError ? (
+              <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-center space-y-3">
+                <AlertTriangle size={24} className="mx-auto text-red-600" />
+                <p className="text-xs font-semibold text-red-800">
+                  {categoriesError}
+                </p>
+                <button
+                  type="button"
+                  onClick={fetchCategories}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#081D30] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer"
+                >
+                  <RefreshCw size={14} />
+                  <span>Reintentar</span>
+                </button>
+              </div>
+            ) : categories.length === 0 ? (
+              <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+                No existen categorías viales disponibles en este momento.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {categories.map((category) => {
+                  const Icon = getCategoryIconComponent(category);
+                  const competenceLabel = getCategoryCompetenceLabel(
+                    category.id,
+                  );
+                  return (
+                    <button
+                      key={category.id}
+                      type="button"
+                      onClick={() => selectCategory(category)}
+                      className="flex w-full items-center justify-between rounded-xl border border-slate-300 bg-white p-4 text-left shadow-2xs transition hover:border-[#081D30] cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`rounded-lg border p-2.5 ${
+                            categoryIconStyles[category.id] ||
+                            categoryIconStyles["CAT-05"]
+                          }`}
+                        >
+                          <Icon size={21} />
+                        </div>
+                        <div>
+                          <p className="text-xs sm:text-sm font-bold text-slate-800">
+                            {category.name}
+                          </p>
+                          <span className="mt-0.5 block text-[11px] text-slate-500">
+                            {competenceLabel}
+                          </span>
+                        </div>
                       </div>
-                      <div>
-                        <p className="text-xs sm:text-sm font-bold text-slate-800">
-                          {category.name}
-                        </p>
-                        <span className="mt-0.5 block text-[11px] text-slate-500">
-                          Entidad receptora: {entityName}
-                        </span>
-                      </div>
-                    </div>
-                    <ChevronRight size={18} className="text-slate-400" />
-                  </button>
-                );
-              })}
-            </div>
+                      <ChevronRight size={18} className="text-slate-400" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </main>
         )}
 
@@ -1218,6 +1783,8 @@ export const CitizenPortalPage = () => {
             <form
               onSubmit={(event) => {
                 event.preventDefault();
+                if (isReportSubmitBlocked) return;
+                setSubmitError(null);
                 setShowTransmitConfirm(true);
               }}
               className="space-y-4"
@@ -1236,106 +1803,289 @@ export const CitizenPortalPage = () => {
                 </div>
               </div>
 
+              {submitError && (
+                <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800">
+                  <AlertTriangle
+                    size={16}
+                    className="mt-0.5 shrink-0 text-red-600"
+                  />
+                  <span className="leading-relaxed">{submitError}</span>
+                </div>
+              )}
+
+              {/* Resumen de Clasificación con severidad fija de solo lectura */}
               <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-                <p className="text-[10px] font-bold uppercase text-slate-500">
-                  Resumen de Clasificación
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold uppercase text-slate-500">
+                    Resumen de Clasificación
+                  </p>
+                  {(() => {
+                    const sevKey = normalizeSeverityKey(
+                      selectedCategory.severidad_defecto ||
+                        selectedCategory.defaultSeverity ||
+                        "MEDIA",
+                    );
+                    const sevMeta = SEVERITY_META[sevKey] || SEVERITY_META.MEDIA;
+                    return (
+                      <span
+                        className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${sevMeta.badge}`}
+                        title="Nivel de severidad asignado por categoría"
+                      >
+                        Severidad: {sevMeta.label}
+                      </span>
+                    );
+                  })()}
+                </div>
                 <div className="text-xs">
                   <p className="font-bold text-slate-800 text-sm">
                     {selectedCategory.name}
                   </p>
                   <p className="mt-1 text-slate-500">
                     Entidad receptora:{" "}
-                    <strong className="text-slate-800">
-                      {assignedEntity.name}
-                    </strong>
+                    {isLocating || isCheckingJurisdiction ? (
+                      <strong className="text-blue-700">
+                        Verificando jurisdicción...
+                      </strong>
+                    ) : assignedEntityLabel ? (
+                      <strong className="text-slate-800">
+                        {assignedEntityLabel}
+                      </strong>
+                    ) : jurisdictionInfo?.cobertura === false ? (
+                      <strong className="text-rose-700">
+                        Sin cobertura en esta ubicación
+                      </strong>
+                    ) : (
+                      <strong className="text-slate-600">
+                        {getCategoryCompetenceLabel(selectedCategory.id)}
+                      </strong>
+                    )}
                   </p>
-                  <div className="mt-3">
-                    <span className="block text-[10px] font-bold uppercase text-slate-500 mb-1.5">
-                      Nivel de severidad:
-                    </span>
-                    <div className="grid grid-cols-4 gap-2">
-                      {["Baja", "Media", "Alta", "Critica"].map((lvl) => (
-                        <button
-                          key={lvl}
-                          type="button"
-                          onClick={() => setSeverity(lvl)}
-                          className={`rounded-lg border py-1.5 text-xs font-bold transition cursor-pointer ${
-                            severity === lvl
-                              ? "border-[#081D30] bg-[#081D30] text-white"
-                              : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
-                          }`}
-                        >
-                          {lvl}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
                 </div>
               </section>
 
+              {/* Alerta destacada si no hay cobertura de jurisdicción */}
+              {jurisdictionInfo?.cobertura === false && (
+                <section className="rounded-xl border border-rose-300 bg-rose-50 p-4 space-y-3">
+                  <div className="flex items-start gap-2.5 text-xs text-rose-900">
+                    <AlertTriangle
+                      size={18}
+                      className="mt-0.5 shrink-0 text-rose-600"
+                    />
+                    <div>
+                      <p className="font-bold">Ubicación fuera de cobertura</p>
+                      <p className="mt-1 text-[11px] leading-relaxed text-rose-800">
+                        {jurisdictionInfo.mensaje ||
+                          "Lo sentimos, no hay una entidad con jurisdicción en tu ubicación para este tipo de incidente."}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCurrentScreen("select_category")}
+                      className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-bold text-rose-800 hover:bg-rose-100 cursor-pointer"
+                    >
+                      Cambiar categoría
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCurrentScreen("home")}
+                      className="rounded-lg bg-[#081D30] px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer"
+                    >
+                      Volver al inicio
+                    </button>
+                  </div>
+                </section>
+              )}
+
+              {/* Ubicación Georreferenciada y Verificación Nominatim */}
               <section className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <p className="text-[10px] font-bold uppercase text-slate-500">
                     Ubicación Georreferenciada
                   </p>
-                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                    {isLocating ? "Capturando GPS..." : "GPS fijado"}
-                  </span>
+                  {isLocating ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-0.5 text-[10px] font-bold text-blue-700">
+                      <Loader2 size={11} className="animate-spin" />
+                      Capturando GPS...
+                    </span>
+                  ) : reportGeoStatus === "granted" && reportCoords ? (
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                      GPS fijado
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-bold text-rose-700">
+                      {reportGeoStatus === "denied"
+                        ? "Permiso GPS denegado"
+                        : "GPS no disponible"}
+                    </span>
+                  )}
                 </div>
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
-                  <MapPin size={16} className="text-blue-600" />
-                  <span>Coordenadas capturadas</span>
-                </div>
-                <p className="rounded-lg border border-slate-200 bg-slate-50 p-2 font-mono text-[11px] text-slate-600">
-                  Lat: {coordinates.lat} | Lng: {coordinates.lng}
-                </p>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                      Distrito
-                    </label>
-                    <input
-                      type="text"
-                      value={districtName}
-                      onChange={(e) => setDistrictName(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs outline-none focus:border-[#081D30]"
-                      placeholder="Ej. Cercado de Lima"
-                    />
+
+                {reportGeoError && (
+                  <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-2 text-xs text-amber-900">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle
+                        size={15}
+                        className="mt-0.5 shrink-0 text-amber-600"
+                      />
+                      <p className="text-[11px] leading-relaxed">
+                        {reportGeoError}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        requestReportGeolocation(selectedCategory.id)
+                      }
+                      disabled={isLocating}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#081D30] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                    >
+                      <Navigation size={12} />
+                      <span>Reintentar GPS</span>
+                    </button>
                   </div>
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                      Dirección o referencia
-                    </label>
-                    <input
-                      type="text"
-                      value={addressReference}
-                      onChange={(e) => setAddressReference(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs outline-none focus:border-[#081D30]"
-                      placeholder="Ej. Av. Abancay cdra. 4"
-                    />
+                )}
+
+                {reportCoords && (
+                  <>
+                    <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-700">
+                      <div className="flex items-center gap-2">
+                        <MapPin size={16} className="text-blue-600" />
+                        <span>Coordenadas capturadas</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          requestReportGeolocation(selectedCategory.id)
+                        }
+                        disabled={isLocating || isCheckingJurisdiction}
+                        className="text-[11px] font-bold text-blue-600 hover:underline disabled:opacity-50 cursor-pointer"
+                      >
+                        Actualizar GPS
+                      </button>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-1">
+                      <p className="font-mono text-[11px] text-slate-600">
+                        Lat: {reportCoords.lat} | Lng: {reportCoords.lng}
+                      </p>
+                      <p className="text-[11px] text-slate-600">
+                        Distrito detectado:{" "}
+                        <strong className="font-bold text-slate-800">
+                          {isCheckingJurisdiction
+                            ? "Detectando..."
+                            : districtName || "No detectado"}
+                        </strong>
+                      </p>
+                    </div>
+                  </>
+                )}
+
+                {isCheckingJurisdiction && (
+                  <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] font-semibold text-blue-800">
+                    <Loader2 size={13} className="animate-spin shrink-0" />
+                    <span>
+                      Consultando dirección real y verificando cobertura de
+                      entidad...
+                    </span>
                   </div>
+                )}
+
+                {jurisdictionError && (
+                  <div className="rounded-lg border border-red-200 bg-red-50 p-3 space-y-2 text-xs text-red-800">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle
+                        size={15}
+                        className="mt-0.5 shrink-0 text-red-600"
+                      />
+                      <p className="text-[11px] leading-relaxed">
+                        {jurisdictionError}
+                      </p>
+                    </div>
+                    {reportCoords && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          verifyLocationAndJurisdiction(
+                            reportCoords.lat,
+                            reportCoords.lng,
+                            selectedCategory.id,
+                          )
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-300 bg-white px-2.5 py-1 text-[11px] font-bold text-red-700 hover:bg-red-100 cursor-pointer"
+                      >
+                        <RefreshCw size={12} />
+                        <span>Reintentar verificación</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                    Dirección o referencia
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={addressReference}
+                    onChange={(e) => setAddressReference(e.target.value)}
+                    disabled={isCheckingJurisdiction}
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs leading-relaxed outline-none focus:border-[#081D30] disabled:bg-slate-100 resize-y"
+                    placeholder="Ej. Av. Abancay cdra. 4, frente a..."
+                  />
                 </div>
               </section>
 
+              {/* Evidencia fotográfica real (File + ObjectURL + validación 5MB) */}
               <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-                <p className="text-[10px] font-bold uppercase text-slate-500">
-                  Evidencia fotográfica opcional
-                </p>
-                {photoPreview ? (
-                  <div className="relative h-40 overflow-hidden rounded-lg border border-slate-300 bg-slate-900">
-                    <img
-                      src={photoPreview}
-                      alt="Vista previa de evidencia"
-                      className="h-full w-full object-cover"
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold uppercase text-slate-500">
+                    Evidencia fotográfica opcional
+                  </p>
+                  <span className="text-[10px] text-slate-400">
+                    JPG, PNG o WebP · Máx. 5 MB
+                  </span>
+                </div>
+
+                {photoError && (
+                  <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px] font-medium text-red-700">
+                    <AlertTriangle
+                      size={14}
+                      className="mt-0.5 shrink-0 text-red-600"
                     />
-                    <button
-                      type="button"
-                      onClick={() => setPhotoPreview(null)}
-                      className="absolute right-2 top-2 rounded-full bg-red-600 p-1 text-white cursor-pointer"
-                    >
-                      <X size={16} />
-                    </button>
+                    <span>{photoError}</span>
+                  </div>
+                )}
+
+                {photoPreviewUrl ? (
+                  <div className="space-y-2">
+                    <div className="relative h-40 overflow-hidden rounded-lg border border-slate-300 bg-slate-900">
+                      <img
+                        src={photoPreviewUrl}
+                        alt="Vista previa de evidencia"
+                        className="h-full w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleRemovePhoto}
+                        aria-label="Quitar fotografía"
+                        className="absolute right-2 top-2 rounded-full bg-red-600 p-1 text-white shadow hover:bg-red-700 cursor-pointer"
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
+                    {photoFile && (
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                        <span className="truncate">{photoFile.name}</span>
+                        <button
+                          type="button"
+                          onClick={handleRemovePhoto}
+                          className="shrink-0 font-bold text-red-600 hover:underline cursor-pointer"
+                        >
+                          Quitar foto
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
@@ -1344,7 +2094,7 @@ export const CitizenPortalPage = () => {
                       Tomar Foto
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         capture="environment"
                         onChange={uploadPhoto}
                         className="hidden"
@@ -1355,7 +2105,7 @@ export const CitizenPortalPage = () => {
                       Subir de Galería
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         onChange={uploadPhoto}
                         className="hidden"
                       />
@@ -1364,23 +2114,33 @@ export const CitizenPortalPage = () => {
                 )}
               </section>
 
+              {/* Descripción adicional con límite de 300 caracteres */}
               <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
                 <label className="block text-[10px] font-bold uppercase text-slate-500">
                   Descripción adicional
                 </label>
                 <textarea
                   rows={3}
+                  maxLength={MAX_DESCRIPTION_LENGTH}
                   value={description}
-                  onChange={(event) => setDescription(event.target.value)}
+                  onChange={(event) =>
+                    setDescription(
+                      event.target.value.slice(0, MAX_DESCRIPTION_LENGTH),
+                    )
+                  }
                   placeholder="Observaciones opcionales sobre el incidente vial..."
                   className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs outline-none focus:ring-1 focus:ring-[#081D30]"
                 />
+                <p className="text-right text-[11px] text-slate-400">
+                  {MAX_DESCRIPTION_LENGTH - description.length} caracteres
+                  restantes
+                </p>
               </section>
 
               <button
                 type="submit"
-                disabled={isSubmitting}
-                className="w-full rounded-xl bg-[#081D30] py-3.5 text-xs font-bold uppercase tracking-wider text-white shadow-md transition hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                disabled={isReportSubmitBlocked}
+                className="w-full rounded-xl bg-[#081D30] py-3.5 text-xs font-bold uppercase tracking-wider text-white shadow-md transition hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 Enviar Reporte Oficial
               </button>
@@ -1544,7 +2304,7 @@ export const CitizenPortalPage = () => {
                   className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-[#081D30]"
                 >
                   <option value="TODAS">Todas las categorías</option>
-                  {INCIDENT_CATEGORIES.map((c) => (
+                  {categories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>
@@ -1686,7 +2446,7 @@ export const CitizenPortalPage = () => {
                       <ThumbsUp size={13} />
                       <span>
                         Confirmar incidencia (
-                        {selectedMonitorIncident.confirmaciones_count || 1})
+                        {selectedMonitorIncident.confirmaciones_count ?? 0})
                       </span>
                     </button>
                   )}
@@ -1726,6 +2486,19 @@ export const CitizenPortalPage = () => {
                   className="mx-auto mb-2 animate-spin text-[#081D30]"
                 />
                 Buscando reportes viales dentro de {radiusKm} km...
+              </div>
+            ) : nearbyError ? (
+              <div className="rounded-xl border border-red-200 bg-red-50 py-8 px-4 text-center space-y-2.5">
+                <AlertTriangle size={24} className="mx-auto text-red-600" />
+                <p className="text-xs font-bold text-red-800">{nearbyError}</p>
+                <button
+                  type="button"
+                  onClick={() => fetchNearbyReports()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#081D30] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer"
+                >
+                  <RefreshCw size={13} />
+                  <span>Reintentar</span>
+                </button>
               </div>
             ) : filteredNearbyIncidents.length === 0 ? (
               <div className="rounded-xl border border-slate-200 bg-white py-10 px-4 text-center">
@@ -1828,7 +2601,7 @@ export const CitizenPortalPage = () => {
                               >
                                 <ThumbsUp size={11} />
                                 <span>
-                                  Confirmar ({incident.confirmaciones_count || 1})
+                                  Confirmar ({incident.confirmaciones_count ?? 0})
                                 </span>
                               </button>
                             )}
@@ -1900,6 +2673,28 @@ export const CitizenPortalPage = () => {
               </div>
             </div>
 
+            {evidenceSuccessBanner && (
+              <div className="mb-3 flex items-start justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+                <div className="flex items-start gap-2">
+                  <CheckCircle2
+                    size={16}
+                    className="mt-0.5 shrink-0 text-emerald-600"
+                  />
+                  <span className="font-semibold leading-snug">
+                    {evidenceSuccessBanner.message}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEvidenceSuccessBanner(null)}
+                  className="rounded p-0.5 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                  aria-label="Cerrar confirmación"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+
             {isLoading ? (
               <div className="py-12 text-center text-xs text-slate-500">
                 <Loader2
@@ -1907,6 +2702,21 @@ export const CitizenPortalPage = () => {
                   className="mx-auto mb-2 animate-spin text-[#081D30]"
                 />
                 Consultando historial de reportes...
+              </div>
+            ) : incidentsError ? (
+              <div className="rounded-xl border border-red-200 bg-red-50 py-10 px-4 text-center space-y-2.5">
+                <AlertTriangle size={26} className="mx-auto text-red-600" />
+                <p className="text-xs font-bold text-red-800">
+                  {incidentsError}
+                </p>
+                <button
+                  type="button"
+                  onClick={fetchIncidents}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#081D30] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer"
+                >
+                  <RefreshCw size={13} />
+                  <span>Reintentar</span>
+                </button>
               </div>
             ) : citizenIncidents.length === 0 ? (
               <div className="py-16 text-center text-slate-400">
@@ -1920,6 +2730,8 @@ export const CitizenPortalPage = () => {
                 {citizenIncidents.map((item) => {
                   const status =
                     INCIDENT_STATUS[item.status] || INCIDENT_STATUS.REGISTRADO;
+                  const hasPhoto = isValidHttpsUrl(item.photoUrl);
+                  const canEditEvidence = canUpdateEvidenceStatus(item.status);
                   return (
                     <article
                       key={item.id}
@@ -1936,25 +2748,58 @@ export const CitizenPortalPage = () => {
                           {status.label}
                         </span>
                       </div>
-                      <p className="text-xs sm:text-sm font-bold text-slate-800">
-                        {item.categoryName}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-slate-500">
-                        {item.address} · {item.district}
-                      </p>
-                      {item.description && (
-                        <p className="mt-1.5 line-clamp-2 text-xs text-slate-600">
-                          {item.description}
-                        </p>
-                      )}
-                      <div className="mt-3 flex justify-between border-t border-slate-100 pt-2.5 text-[10px] text-slate-500">
-                        <span className="font-semibold text-slate-700">
-                          {item.entityName}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Clock size={12} />
-                          {formatDateShort(item.createdAt)}
-                        </span>
+
+                      <div className="flex items-start gap-3">
+                        {hasPhoto && (
+                          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                            <img
+                              src={item.photoUrl}
+                              alt="Evidencia del reporte"
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs sm:text-sm font-bold text-slate-800">
+                            {item.categoryName}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-slate-500">
+                            {item.address} · {item.district}
+                          </p>
+                          {item.description && (
+                            <p className="mt-1.5 line-clamp-2 text-xs text-slate-600">
+                              {item.description}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[10px] text-slate-500">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="truncate font-semibold text-slate-700">
+                            {item.entityName}
+                          </span>
+                          <span className="shrink-0 flex items-center gap-1">
+                            <Clock size={12} />
+                            {formatDateShort(item.createdAt)}
+                          </span>
+                        </div>
+
+                        {canEditEvidence && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openEvidenceModal(item);
+                            }}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100 transition cursor-pointer"
+                          >
+                            <Camera size={12} />
+                            <span>
+                              {hasPhoto ? "Actualizar foto" : "Adjuntar foto"}
+                            </span>
+                          </button>
+                        )}
                       </div>
                     </article>
                   );
@@ -1974,7 +2819,8 @@ export const CitizenPortalPage = () => {
                 Confirmar envío
               </h3>
               <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                ¿Desea transmitir este reporte a {assignedEntity.name}?
+                ¿Desea transmitir este reporte a{" "}
+                {assignedEntityLabel || "la entidad competente"}?
               </p>
               <div className="mt-5 grid grid-cols-2 gap-3">
                 <button
@@ -2090,7 +2936,7 @@ export const CitizenPortalPage = () => {
                   <span className="text-[11px] text-slate-500">
                     Confirmaciones vecinales:{" "}
                     <strong>
-                      {reportDetailModal.confirmaciones_count || 1}
+                      {reportDetailModal.confirmaciones_count ?? 0}
                     </strong>
                   </span>
                 </div>
@@ -2128,14 +2974,50 @@ export const CitizenPortalPage = () => {
                   )}
                 </div>
 
-                {reportDetailModal.photoUrl && (
-                  <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-900 h-44">
-                    <img
-                      src={reportDetailModal.photoUrl}
-                      alt="Evidencia del incidente"
-                      className="h-full w-full object-cover"
-                    />
+                {isValidHttpsUrl(reportDetailModal.photoUrl) ? (
+                  <div className="space-y-2">
+                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-900 h-44">
+                      <img
+                        src={reportDetailModal.photoUrl}
+                        alt="Evidencia del incidente"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                    {citizenIncidents.some(
+                      (i) => i.id === reportDetailModal.id,
+                    ) &&
+                      canUpdateEvidenceStatus(reportDetailModal.status) && (
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => openEvidenceModal(reportDetailModal)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100 transition cursor-pointer"
+                          >
+                            <Camera size={13} />
+                            <span>Actualizar foto</span>
+                          </button>
+                        </div>
+                      )}
                   </div>
+                ) : (
+                  citizenIncidents.some(
+                    (i) => i.id === reportDetailModal.id,
+                  ) &&
+                  canUpdateEvidenceStatus(reportDetailModal.status) && (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3">
+                      <span className="text-[11px] text-slate-500">
+                        Este reporte aún no tiene fotografía adjunta.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openEvidenceModal(reportDetailModal)}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100 transition cursor-pointer"
+                      >
+                        <Camera size={13} />
+                        <span>Adjuntar foto</span>
+                      </button>
+                    </div>
+                  )
                 )}
 
                 {/* Línea de tiempo del historial de estados */}
@@ -2192,6 +3074,151 @@ export const CitizenPortalPage = () => {
                 >
                   Cerrar
                 </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================================================================= */}
+        {/* MODAL COMPACTO: SUBSANACIÓN / ACTUALIZACIÓN DE EVIDENCIA (OPCIÓN A)*/}
+        {/* ================================================================= */}
+        {evidenceEditIncident && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs animate-in fade-in duration-150"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) closeEvidenceModal();
+            }}
+          >
+            <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+              <div className="flex items-center justify-between bg-[#081D30] px-5 py-4 text-white">
+                <div>
+                  <span className="font-mono text-[11px] font-bold text-blue-300">
+                    {evidenceEditIncident.ticketNumber}
+                  </span>
+                  <h3 className="text-sm font-bold">
+                    {isValidHttpsUrl(evidenceEditIncident.photoUrl)
+                      ? "Actualizar evidencia fotográfica"
+                      : "Adjuntar evidencia fotográfica"}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeEvidenceModal}
+                  disabled={isUploadingEvidence}
+                  className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                  aria-label="Cerrar actualización de evidencia"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-4 text-xs">
+                <p className="text-slate-600 leading-relaxed">
+                  Adjunte una fotografía nítida de la incidencia vial. La nueva
+                  evidencia será almacenada y re-evaluada automáticamente por el
+                  sistema.
+                </p>
+
+                {evidenceError && (
+                  <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-[11px] font-medium text-red-700">
+                    <AlertTriangle
+                      size={14}
+                      className="mt-0.5 shrink-0 text-red-600"
+                    />
+                    <span>{evidenceError}</span>
+                  </div>
+                )}
+
+                {evidencePreviewUrl ? (
+                  <div className="space-y-2">
+                    <div className="relative h-44 overflow-hidden rounded-xl border border-slate-300 bg-slate-900">
+                      <img
+                        src={evidencePreviewUrl}
+                        alt="Vista previa de nueva evidencia"
+                        className="h-full w-full object-cover"
+                      />
+                      {!isUploadingEvidence && (
+                        <button
+                          type="button"
+                          onClick={handleClearEvidenceFile}
+                          aria-label="Quitar fotografía seleccionada"
+                          className="absolute right-2 top-2 rounded-full bg-red-600 p-1 text-white shadow hover:bg-red-700 cursor-pointer"
+                        >
+                          <X size={15} />
+                        </button>
+                      )}
+                    </div>
+                    {evidenceFile && (
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                        <span className="truncate">{evidenceFile.name}</span>
+                        {!isUploadingEvidence && (
+                          <button
+                            type="button"
+                            onClick={handleClearEvidenceFile}
+                            className="shrink-0 font-bold text-red-600 hover:underline cursor-pointer"
+                          >
+                            Cambiar foto
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-50 p-4 text-center text-[11px] font-bold text-slate-700 transition hover:border-[#081D30]">
+                        <Camera size={20} className="text-[#081D30]" />
+                        Tomar Foto
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          capture="environment"
+                          onChange={handleEvidenceFileSelect}
+                          className="hidden"
+                        />
+                      </label>
+                      <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-50 p-4 text-center text-[11px] font-bold text-slate-700 transition hover:border-[#081D30]">
+                        <Image size={20} className="text-[#081D30]" />
+                        Subir de Galería
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={handleEvidenceFileSelect}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                    <p className="text-center text-[10px] text-slate-400">
+                      Formatos permitidos: JPG, PNG o WebP · Máximo 5 MB
+                    </p>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+                  <button
+                    type="button"
+                    onClick={closeEvidenceModal}
+                    disabled={isUploadingEvidence}
+                    className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSubmitEvidenceUpdate}
+                    disabled={!evidenceFile || isUploadingEvidence}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#081D30] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    {isUploadingEvidence ? (
+                      <>
+                        <Loader2 size={14} className="animate-spin" />
+                        <span>Subiendo y analizando con IA...</span>
+                      </>
+                    ) : (
+                      <span>Guardar y re-evaluar</span>
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
           </div>

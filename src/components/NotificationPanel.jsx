@@ -13,7 +13,7 @@ import {
   X,
   Inbox,
 } from "lucide-react";
-import { INCIDENT_STATUS } from "../services/mockData";
+import { INCIDENT_STATUS } from "../services/incidentService";
 import { formatNotificationDate } from "../services/notificationService";
 
 const getEventVisuals = (type) => {

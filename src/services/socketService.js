@@ -4,25 +4,26 @@ import { API_URL } from "./api";
 let socketInstance = null;
 
 /**
- * Obtiene o inicializa la instancia de Socket.IO con el token de acceso actual.
- * @param {string} [tokenOverride] Token opcional; si no se provee, se toma de localStorage.
- * @returns {Socket}
+ * Obtiene o inicializa la instancia de Socket.IO con autenticación dinámica
+ * desde localStorage y configuración resiliente para reconexiones y cold starts.
+ * @param {string} [tokenOverride] Token opcional para forzar reconexión tras login.
+ * @returns {import("socket.io-client").Socket}
  */
 export const getSocket = (tokenOverride) => {
-  const token = tokenOverride || localStorage.getItem("via_alerta_token");
-
-  // Si ya existe socket y está conectado, verificar si el token cambió
   if (socketInstance) {
-    if (token && socketInstance.auth?.token !== token) {
-      socketInstance.auth = { token };
-      socketInstance.disconnect().connect();
+    if (tokenOverride && socketInstance.disconnected) {
+      socketInstance.connect();
     }
     return socketInstance;
   }
 
   socketInstance = io(API_URL, {
-    auth: { token },
-    transports: ["websocket", "polling"],
+    auth: (cb) => {
+      cb({ token: localStorage.getItem("via_alerta_token") });
+    },
+    transports: ["polling", "websocket"],
+    timeout: 30000,
+    reconnectionAttempts: 10,
     autoConnect: true,
   });
 
@@ -31,7 +32,36 @@ export const getSocket = (tokenOverride) => {
   });
 
   socketInstance.on("connect_error", (error) => {
-    console.warn("Advertencia de conexión Socket.IO:", error.message);
+    const msg = String(error?.message || "");
+    console.warn("Advertencia de conexión Socket.IO:", msg);
+
+    const isAuthOrStatusError =
+      /token|jwt|expirad|invalid|inválid|no autorizado|unauthorized|inactiv|suspendid|desactivad|inhabilitad/i.test(
+        msg,
+      );
+
+    if (isAuthOrStatusError) {
+      if (socketInstance) {
+        socketInstance.disconnect();
+      }
+      if (localStorage.getItem("via_alerta_token")) {
+        const isDisabledAccount = /inactiv|suspendid|desactivad|inhabilitad/i.test(
+          msg,
+        );
+        localStorage.removeItem("via_alerta_token");
+        localStorage.removeItem("via_alerta_user");
+        window.dispatchEvent(
+          new CustomEvent("via_alerta:unauthorized", {
+            detail: {
+              reason: isDisabledAccount
+                ? msg
+                : "Tu sesión ha expirado. Inicia sesión nuevamente.",
+              status: isDisabledAccount ? 403 : 401,
+            },
+          }),
+        );
+      }
+    }
   });
 
   return socketInstance;
@@ -46,4 +76,3 @@ export const disconnectSocket = () => {
     socketInstance = null;
   }
 };
-

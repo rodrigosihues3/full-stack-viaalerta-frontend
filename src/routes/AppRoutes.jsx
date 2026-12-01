@@ -6,6 +6,12 @@ import { EntityDashboardPage } from "../pages/EntityDashboardPage";
 import { AdminDashboardPage } from "../pages/AdminDashboardPage";
 import { ProtectedRoute } from "../components/ProtectedRoute";
 
+const getHomePathByRole = (role) => {
+  if (role === "SUPER_ADMIN") return "/admin/dashboard";
+  if (role === "OPERADOR_ENTIDAD") return "/entidad/dashboard";
+  return "/";
+};
+
 const RootRouter = () => {
   const { isAuthenticated, user, loading } = useAuth();
 
@@ -17,12 +23,10 @@ const RootRouter = () => {
     );
   }
 
-  // Muro de autenticación
   if (!isAuthenticated || !user) {
     return <Navigate to="/login" replace />;
   }
 
-  // Despacho determinista por rol
   if (user.role === "OPERADOR_ENTIDAD") {
     return <Navigate to="/entidad/dashboard" replace />;
   }
@@ -33,13 +37,31 @@ const RootRouter = () => {
   return <CitizenPortalPage />;
 };
 
+const PublicLoginRoute = () => {
+  const { isAuthenticated, user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-slate-900 text-white text-xs">
+        Cargando sistema...
+      </div>
+    );
+  }
+
+  if (isAuthenticated && user) {
+    return <Navigate to={getHomePathByRole(user.role)} replace />;
+  }
+
+  return <LoginPage />;
+};
+
 export const AppRoutes = () => {
   return (
     <Routes>
       <Route path="/" element={<RootRouter />} />
-      <Route path="/login" element={<LoginPage />} />
+      <Route path="/login" element={<PublicLoginRoute />} />
 
-      {/* Panel Operativo de Entidades (MML y Sedapal) */}
+      {/* Panel Operativo de Entidades */}
       <Route
         path="/entidad/dashboard"
         element={

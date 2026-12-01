@@ -1,17 +1,46 @@
 import { apiFetch } from "./api";
 
+const buildEntidadPayload = (datos) => {
+  const distritos = Array.isArray(datos.distritos_cobertura)
+    ? datos.distritos_cobertura
+        .map((d) => String(d).trim())
+        .filter(Boolean)
+    : typeof datos.distritos_cobertura === "string"
+      ? datos.distritos_cobertura
+          .split(",")
+          .map((d) => d.trim())
+          .filter(Boolean)
+      : [];
+
+  const latParsed =
+    datos.latitud !== "" && datos.latitud !== null && datos.latitud !== undefined
+      ? Number(datos.latitud)
+      : null;
+  const lngParsed =
+    datos.longitud !== "" &&
+    datos.longitud !== null &&
+    datos.longitud !== undefined
+      ? Number(datos.longitud)
+      : null;
+
+  return {
+    ...datos,
+    tipo: datos.tipo || "MUNICIPALIDAD",
+    latitud: Number.isFinite(latParsed) ? latParsed : null,
+    longitud: Number.isFinite(lngParsed) ? lngParsed : null,
+    distritos_cobertura: distritos,
+  };
+};
+
 /**
  * Consulta las métricas globales de gobernanza para la consola de administración.
- * Retorna { total_entidades, desglose_entidades, total_operadores, total_ciudadanos, fiabilidad_global }.
  */
 export const getMetricasAdmin = async () => {
-  const data = await apiFetch("/api/admin/metricas");
-  return data;
+  return await apiFetch("/api/admin/metricas");
 };
 
 /**
  * Obtiene el padrón de usuarios registrados con métricas de fiscalización y fiabilidad.
- * Retorna una lista de usuarios con fiabilidad_pct, total_reportes, rol, estado, etc.
  */
 export const getUsuariosAdmin = async () => {
   const data = await apiFetch("/api/admin/usuarios");
@@ -20,28 +49,25 @@ export const getUsuariosAdmin = async () => {
 
 /**
  * Modifica el estado de acceso (activo / suspendido) de un usuario en el sistema.
- * @param {string|number} id - Identificador del usuario.
- * @param {boolean} activo - Nuevo estado de actividad.
  */
 export const cambiarEstadoUsuario = async (id, activo) => {
-  const data = await apiFetch(`/api/admin/usuarios/${id}/estado`, {
+  return await apiFetch(`/api/admin/usuarios/${id}/estado`, {
     method: "PATCH",
     body: JSON.stringify({ activo }),
   });
-  return data;
 };
 
 /**
  * Emite una notificación institucional o advertencia administrativa a un usuario.
- * @param {string|number} id - Identificador del usuario destinatario.
- * @param {Object} payload - { titulo, mensaje, tipo }.
  */
-export const enviarNotificacionUsuario = async (id, { titulo, mensaje, tipo = "ADVERTENCIA" }) => {
-  const data = await apiFetch(`/api/admin/usuarios/${id}/notificar`, {
+export const enviarNotificacionUsuario = async (
+  id,
+  { titulo, mensaje, tipo = "ADVERTENCIA" },
+) => {
+  return await apiFetch(`/api/admin/usuarios/${id}/notificar`, {
     method: "POST",
     body: JSON.stringify({ titulo, mensaje, tipo }),
   });
-  return data;
 };
 
 /**
@@ -54,33 +80,32 @@ export const getEntidadesAdmin = async () => {
 
 /**
  * Registra una nueva entidad pública en la plataforma.
- * @param {Object} datos - Atributos de la entidad (nombre, sigla, ruc, tipo, jurisdiccion, email, telefono).
+ * Incluye obligatoriamente tipo, latitud, longitud y distritos_cobertura (string[]).
  */
 export const crearEntidad = async (datos) => {
+  const payload = buildEntidadPayload(datos);
   const data = await apiFetch("/api/entidades", {
     method: "POST",
-    body: JSON.stringify(datos),
+    body: JSON.stringify(payload),
   });
   return data?.entidad || data;
 };
 
 /**
  * Actualiza los datos institucionales de una entidad pública existente.
- * @param {string|number} id - Identificador de la entidad.
- * @param {Object} datos - Nuevos datos de la entidad.
+ * Incluye obligatoriamente tipo, latitud, longitud y distritos_cobertura (string[]).
  */
 export const actualizarEntidad = async (id, datos) => {
+  const payload = buildEntidadPayload(datos);
   const data = await apiFetch(`/api/entidades/${id}`, {
     method: "PUT",
-    body: JSON.stringify(datos),
+    body: JSON.stringify(payload),
   });
   return data?.entidad || data;
 };
 
 /**
  * Modifica el estado operativo (activa / inactiva) de una entidad pública.
- * @param {string|number} id - Identificador de la entidad.
- * @param {boolean} activa - Nuevo estado operativo.
  */
 export const cambiarEstadoEntidad = async (id, activa) => {
   const data = await apiFetch(`/api/entidades/${id}/estado`, {
@@ -92,7 +117,6 @@ export const cambiarEstadoEntidad = async (id, activa) => {
 
 /**
  * Aprovisiona un nuevo operador técnico adscrito a una entidad pública.
- * @param {Object} payload - { nombres, apellidos, dni, email, password, entidad_id }
  */
 export const createOperador = async (payload) => {
   const data = await apiFetch("/api/admin/operadores", {
@@ -101,5 +125,3 @@ export const createOperador = async (payload) => {
   });
   return data?.operador || data?.usuario || data;
 };
-
-

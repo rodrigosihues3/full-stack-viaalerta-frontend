@@ -1,9 +1,13 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "../context/AuthContext";
-import { INCIDENT_STATUS } from "../services/mockData";
 import {
+  INCIDENT_STATUS,
+  SEVERITY_META,
+  normalizeSeverityKey,
   getIncidentes,
+  getIncidenteById,
   updateIncidenteEstado,
+  notificarCiudadanoIncidente,
   normalizeIncidente,
 } from "../services/incidentService";
 import { getSocket } from "../services/socketService";
@@ -35,7 +39,46 @@ import {
   RefreshCw,
   Table,
   LayoutGrid,
+  Bell,
+  Send,
 } from "lucide-react";
+
+const OPERATOR_NOTIFY_TEMPLATES = [
+  {
+    id: "foto_clara",
+    label: "Solicitar fotografía clara de la avería",
+    tipo: "ADVERTENCIA",
+    titulo: "Solicitud de fotografía clara de la incidencia vial",
+    mensaje:
+      "Para continuar con la evaluación técnica de tu reporte, necesitamos una fotografía más nítida donde se aprecie claramente el daño en la vía. Por favor actualiza la foto directamente en tu ticket desde la sección 'Mis Reportes'.",
+  },
+  {
+    id: "referencia",
+    label: "Solicitar precisión de referencia o ubicación",
+    tipo: "ADVERTENCIA",
+    titulo: "Solicitud de precisión de ubicación o referencia",
+    mensaje:
+      "Nuestro equipo operativo requiere una referencia más precisa (cruce cercano, número de cuadra o punto visible) para localizar el incidente con exactitud. Por favor verifica la ubicación reportada.",
+  },
+  {
+    id: "inspeccion",
+    label: "Aviso de inspección en campo programada",
+    tipo: "INFORMATIVO",
+    titulo: "Inspección técnica en campo programada",
+    mensaje:
+      "Te informamos que una cuadrilla técnica de nuestra entidad ha programado la inspección en campo en el punto reportado. Recibirás una nueva actualización al concluir la verificación.",
+  },
+  {
+    id: "personalizado",
+    label: "Otro (mensaje personalizado)",
+    tipo: "INFORMATIVO",
+    titulo: "",
+    mensaje: "",
+  },
+];
+
+const MAX_NOTIFY_TITLE_LENGTH = 120;
+const MAX_NOTIFY_MESSAGE_LENGTH = 500;
 
 /**
  * Formateador de fecha en estándar institucional peruano (es-PE)
@@ -139,7 +182,12 @@ export const EntityDashboardPage = () => {
 
   const [incidents, setIncidents] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [selectedIncident, setSelectedIncident] = useState(null);
+  const [isDetailLoading, setIsDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState(null);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [statusUpdateError, setStatusUpdateError] = useState(null);
   const [filterStatus, setFilterStatus] = useState("TODOS");
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -147,12 +195,43 @@ export const EntityDashboardPage = () => {
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
+  const detailRequestSeqRef = useRef(0);
 
   const [actionState, setActionState] = useState({
     mode: "IDLE",
     targetStatus: null,
     reason: "Reporte duplicado o ya atendido",
   });
+
+  // Panel lateral expandible "Notificar Ciudadano"
+  const [isNotifyPanelOpen, setIsNotifyPanelOpen] = useState(false);
+  const [notifyTemplateId, setNotifyTemplateId] = useState(
+    OPERATOR_NOTIFY_TEMPLATES[0].id,
+  );
+  const [notifyTitle, setNotifyTitle] = useState(
+    OPERATOR_NOTIFY_TEMPLATES[0].titulo,
+  );
+  const [notifyMessage, setNotifyMessage] = useState(
+    OPERATOR_NOTIFY_TEMPLATES[0].mensaje,
+  );
+  const [notifyType, setNotifyType] = useState(
+    OPERATOR_NOTIFY_TEMPLATES[0].tipo,
+  );
+  const [isSendingNotify, setIsSendingNotify] = useState(false);
+  const [notifyError, setNotifyError] = useState(null);
+  const [notifySuccess, setNotifySuccess] = useState(null);
+
+  const resetNotifyPanel = useCallback(() => {
+    const defaultTpl = OPERATOR_NOTIFY_TEMPLATES[0];
+    setIsNotifyPanelOpen(false);
+    setNotifyTemplateId(defaultTpl.id);
+    setNotifyTitle(defaultTpl.titulo);
+    setNotifyMessage(defaultTpl.mensaje);
+    setNotifyType(defaultTpl.tipo);
+    setNotifyError(null);
+    setNotifySuccess(null);
+    setIsSendingNotify(false);
+  }, []);
 
   // Cerrar popover de perfil al interactuar fuera
   useEffect(() => {
@@ -171,9 +250,18 @@ export const EntityDashboardPage = () => {
     const fetchIncidents = async () => {
       try {
         const data = await getIncidentes();
-        if (isMounted) setIncidents(data);
+        if (isMounted) {
+          setIncidents(data);
+          setLoadError(null);
+        }
       } catch (err) {
         console.error("Error al cargar incidentes de la entidad:", err);
+        if (isMounted) {
+          setLoadError(
+            err.message ||
+              "No fue posible cargar los incidentes asignados desde el servidor.",
+          );
+        }
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -183,6 +271,17 @@ export const EntityDashboardPage = () => {
     const socket = getSocket();
     const handleNuevoIncidente = (nuevo) => {
       const normalized = normalizeIncidente(nuevo);
+      if (!normalized) return;
+
+      // Validar que el incidente corresponda a la entidad del operador autenticado
+      if (
+        user?.entityId &&
+        normalized.entityId &&
+        String(normalized.entityId) !== String(user.entityId)
+      ) {
+        return;
+      }
+
       setIncidents((prev) => {
         if (prev.some((i) => i.id === normalized.id)) return prev;
         return [normalized, ...prev];
@@ -192,6 +291,7 @@ export const EntityDashboardPage = () => {
     const handleEstadoActualizado = (payload) => {
       const id = payload?.incidenteId || payload?.id;
       const nuevoEstado = (
+        payload?.nuevo_estado ||
         payload?.nuevoEstado ||
         payload?.estado ||
         ""
@@ -211,6 +311,50 @@ export const EntityDashboardPage = () => {
       });
     };
 
+    const handleIncidenteActualizado = (rawPayload) => {
+      const normalized = normalizeIncidente(rawPayload?.incidente || rawPayload);
+      if (!normalized?.id) return;
+
+      if (
+        user?.entityId &&
+        normalized.entityId &&
+        String(normalized.entityId) !== String(user.entityId)
+      ) {
+        return;
+      }
+
+      setIncidents((prev) =>
+        prev.map((item) =>
+          item.id === normalized.id || item._id === normalized.id
+            ? {
+                ...item,
+                ...normalized,
+                historial:
+                  Array.isArray(normalized.historial) &&
+                  normalized.historial.length > 0
+                    ? normalized.historial
+                    : item.historial || [],
+              }
+            : item,
+        ),
+      );
+
+      setSelectedIncident((curr) => {
+        if (curr && (curr.id === normalized.id || curr._id === normalized.id)) {
+          return {
+            ...curr,
+            ...normalized,
+            historial:
+              Array.isArray(normalized.historial) &&
+              normalized.historial.length > 0
+                ? normalized.historial
+                : curr.historial || [],
+          };
+        }
+        return curr;
+      });
+    };
+
     const handleConfirmado = (payload) => {
       const id = payload?.incidenteId || payload?.id;
       setIncidents((prev) =>
@@ -219,7 +363,7 @@ export const EntityDashboardPage = () => {
             ? {
                 ...item,
                 confirmaciones_count:
-                  payload?.nuevoContador ?? (item.confirmaciones_count + 1),
+                  payload?.nuevoContador ?? (item.confirmaciones_count ?? 0) + 1,
               }
             : item,
         ),
@@ -228,28 +372,75 @@ export const EntityDashboardPage = () => {
 
     socket.on("incidente:creado", handleNuevoIncidente);
     socket.on("incidente:estado_actualizado", handleEstadoActualizado);
+    socket.on("incidente:actualizado", handleIncidenteActualizado);
     socket.on("incidente:confirmado", handleConfirmado);
 
     return () => {
       isMounted = false;
       socket.off("incidente:creado", handleNuevoIncidente);
       socket.off("incidente:estado_actualizado", handleEstadoActualizado);
+      socket.off("incidente:actualizado", handleIncidenteActualizado);
       socket.off("incidente:confirmado", handleConfirmado);
     };
-  }, []);
+  }, [user?.entityId]);
 
   // Recarga manual de incidentes desde el backend
-  const handleRefrescarIncidentes = async () => {
+  const handleRefrescarIncidentes = useCallback(async () => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const data = await getIncidentes();
       setIncidents(data);
     } catch (err) {
       console.error("Error al refrescar incidentes:", err);
+      setLoadError(
+        err.message ||
+          "No fue posible sincronizar los incidentes con el servidor.",
+      );
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
+
+  // Abrir modal de inspección y consultar detalle completo + bitácora auditable
+  const handleOpenIncidentDetail = useCallback(
+    async (incident) => {
+      if (!incident) return;
+      const seq = ++detailRequestSeqRef.current;
+      setSelectedIncident(incident);
+      setStatusUpdateError(null);
+      setDetailError(null);
+      resetNotifyPanel();
+      setActionState({
+        mode: "IDLE",
+        targetStatus: null,
+        reason: "Reporte duplicado o ya atendido",
+      });
+      setIsDetailLoading(true);
+
+      try {
+        const fullDetail = await getIncidenteById(incident.id);
+        if (seq !== detailRequestSeqRef.current) return;
+        if (fullDetail) {
+          setSelectedIncident(fullDetail);
+          setIncidents((prev) =>
+            prev.map((item) => (item.id === fullDetail.id ? fullDetail : item)),
+          );
+        }
+      } catch (err) {
+        if (seq !== detailRequestSeqRef.current) return;
+        console.error("Error al consultar el historial del expediente:", err);
+        setDetailError(
+          err.message || "No se pudo cargar la bitácora completa del expediente.",
+        );
+      } finally {
+        if (seq === detailRequestSeqRef.current) {
+          setIsDetailLoading(false);
+        }
+      }
+    },
+    [resetNotifyPanel],
+  );
 
   // Recalcular métricas operativas
   const totalCount = incidents.length;
@@ -286,42 +477,124 @@ export const EntityDashboardPage = () => {
     filteredIncidents.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const showingTo = Math.min(currentPage * pageSize, filteredIncidents.length);
 
-  // Manejo del cambio de estado conectado al Backend REST
+  // Manejo del cambio de estado conectado al Backend REST (snake_case)
   const handleStatusChange = async (newStatus) => {
-    if (!selectedIncident) return;
+    if (!selectedIncident || isUpdatingStatus) return;
     try {
+      setIsUpdatingStatus(true);
+      setStatusUpdateError(null);
+
       const updated = await updateIncidenteEstado(selectedIncident.id, {
-        nuevoEstado: newStatus,
-        motivoDesestimacion:
+        nuevo_estado: newStatus,
+        motivo_desestimacion:
           newStatus === "DESESTIMADO" ? actionState.reason : null,
-        notaObservacion: "Actualizado desde panel de control institucional",
+        nota_observacion: "Actualizado desde panel de control institucional",
       });
 
       setIncidents((prev) =>
         prev.map((item) => (item.id === updated.id ? updated : item)),
       );
-      setSelectedIncident(updated);
+      setSelectedIncident((prev) => ({
+        ...(prev || {}),
+        ...updated,
+        historial:
+          Array.isArray(updated.historial) && updated.historial.length > 0
+            ? updated.historial
+            : prev?.historial || [],
+      }));
       setActionState({
         mode: "IDLE",
         targetStatus: null,
         reason: "Reporte duplicado o ya atendido",
       });
+
+      // Sincronizar la bitácora actualizada desde el backend
+      try {
+        const refreshed = await getIncidenteById(updated.id);
+        if (refreshed) {
+          setSelectedIncident(refreshed);
+          setIncidents((prev) =>
+            prev.map((item) => (item.id === refreshed.id ? refreshed : item)),
+          );
+        }
+      } catch (refreshErr) {
+        console.warn("No se pudo recargar el historial tras cambio de estado:", refreshErr);
+      }
     } catch (err) {
       console.error("Error al actualizar estado del incidente:", err);
-      alert(err.message || "Error al actualizar estado en el servidor.");
+      setStatusUpdateError(
+        err.message || "Error al actualizar el estado en el servidor.",
+      );
+    } finally {
+      setIsUpdatingStatus(false);
     }
   };
 
-  const resetActionState = () =>
+  const resetActionState = () => {
+    setStatusUpdateError(null);
     setActionState({
       mode: "IDLE",
       targetStatus: null,
       reason: "Reporte duplicado o ya atendido",
     });
+  };
 
   const closeInspection = () => {
+    detailRequestSeqRef.current += 1;
     setSelectedIncident(null);
+    setDetailError(null);
+    setIsDetailLoading(false);
+    resetNotifyPanel();
     resetActionState();
+  };
+
+  const handleSelectNotifyTemplate = (templateId) => {
+    const found = OPERATOR_NOTIFY_TEMPLATES.find((t) => t.id === templateId);
+    if (!found) return;
+    setNotifyTemplateId(found.id);
+    setNotifyTitle(found.titulo);
+    setNotifyMessage(found.mensaje);
+    setNotifyType(found.tipo);
+    setNotifyError(null);
+  };
+
+  const handleSendCitizenNotification = async (event) => {
+    event.preventDefault();
+    if (!selectedIncident?.id || isSendingNotify) return;
+
+    const cleanTitle = notifyTitle.trim();
+    const cleanMessage = notifyMessage.trim();
+
+    if (cleanTitle.length < 3) {
+      setNotifyError("Ingrese un título de al menos 3 caracteres.");
+      return;
+    }
+    if (cleanMessage.length < 10) {
+      setNotifyError("Ingrese un mensaje descriptivo de al menos 10 caracteres.");
+      return;
+    }
+
+    try {
+      setIsSendingNotify(true);
+      setNotifyError(null);
+      await notificarCiudadanoIncidente(selectedIncident.id, {
+        titulo: cleanTitle,
+        mensaje: cleanMessage,
+        tipo: notifyType,
+      });
+      setNotifySuccess(
+        "Notificación enviada correctamente al ciudadano reportante.",
+      );
+      setIsNotifyPanelOpen(false);
+    } catch (err) {
+      console.error("Error al notificar al ciudadano:", err);
+      setNotifyError(
+        err.message ||
+          "No fue posible enviar la notificación al ciudadano. Intente nuevamente.",
+      );
+    } finally {
+      setIsSendingNotify(false);
+    }
   };
 
   // Metadatos para el pipeline de estado en el modal
@@ -342,6 +615,8 @@ export const EntityDashboardPage = () => {
     currentStageIndex < PIPELINE_STAGES.length - 1;
   const nextStage = canAdvance ? PIPELINE_STAGES[currentStageIndex + 1] : null;
   const photoUrl = selectedIncident?.photoUrl || selectedIncident?.foto_url;
+  const isValidHttpsPhoto =
+    typeof photoUrl === "string" && /^https:\/\/.+/i.test(photoUrl.trim());
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col font-sans">
@@ -670,6 +945,28 @@ export const EntityDashboardPage = () => {
               />
               Conectando con el servidor y sincronizando incidentes...
             </div>
+          ) : loadError ? (
+            <div className="p-8 text-center space-y-3">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600 border border-red-200">
+                <AlertTriangle size={22} />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-slate-800">
+                  Error al consultar expedientes
+                </p>
+                <p className="mt-1 text-xs text-red-600 max-w-md mx-auto">
+                  {loadError}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleRefrescarIncidentes}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#081D30] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 transition cursor-pointer"
+              >
+                <RefreshCw size={14} />
+                <span>Reintentar</span>
+              </button>
+            </div>
           ) : filteredIncidents.length === 0 ? (
             <div className="py-12 text-center text-slate-400">
               <FileText size={32} className="mx-auto mb-2 opacity-40" />
@@ -693,6 +990,10 @@ export const EntityDashboardPage = () => {
                   {paginatedIncidents.map((inc) => {
                     const statusInfo =
                       INCIDENT_STATUS[inc.status] || INCIDENT_STATUS.REGISTRADO;
+                    const sevKey = normalizeSeverityKey(
+                      inc.severidad || inc.severity,
+                    );
+                    const sevMeta = SEVERITY_META[sevKey] || SEVERITY_META.MEDIA;
                     const isSelected = selectedIncident?.id === inc.id;
                     return (
                       <tr
@@ -700,7 +1001,7 @@ export const EntityDashboardPage = () => {
                         className={`hover:bg-blue-50/40 transition cursor-pointer ${
                           isSelected ? "bg-blue-50/70" : ""
                         }`}
-                        onClick={() => setSelectedIncident(inc)}
+                        onClick={() => handleOpenIncidentDetail(inc)}
                       >
                         <td className="py-3 px-4 font-mono font-bold text-slate-800">
                           {inc.ticketNumber}
@@ -718,15 +1019,9 @@ export const EntityDashboardPage = () => {
                         </td>
                         <td className="py-3 px-4 text-center">
                           <span
-                            className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
-                              inc.severity === "Critica"
-                                ? "bg-red-100 text-red-700 border border-red-200"
-                                : inc.severity === "Alta"
-                                  ? "bg-amber-100 text-amber-700 border border-amber-200"
-                                  : "bg-blue-100 text-blue-700 border border-blue-200"
-                            }`}
+                            className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${sevMeta.badge}`}
                           >
-                            {inc.severity}
+                            {sevMeta.label}
                           </span>
                         </td>
                         <td className="py-3 px-4 text-center">
@@ -743,7 +1038,7 @@ export const EntityDashboardPage = () => {
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
-                              setSelectedIncident(inc);
+                              handleOpenIncidentDetail(inc);
                             }}
                             className="p-1 text-slate-500 hover:text-blue-600 rounded transition cursor-pointer"
                           >
@@ -761,6 +1056,10 @@ export const EntityDashboardPage = () => {
               {paginatedIncidents.map((inc) => {
                 const statusInfo =
                   INCIDENT_STATUS[inc.status] || INCIDENT_STATUS.REGISTRADO;
+                const sevKey = normalizeSeverityKey(
+                  inc.severidad || inc.severity,
+                );
+                const sevMeta = SEVERITY_META[sevKey] || SEVERITY_META.MEDIA;
                 const borderTopColor =
                   {
                     REGISTRADO: "border-t-slate-500",
@@ -783,15 +1082,9 @@ export const EntityDashboardPage = () => {
                         </span>
                         <div className="flex items-center gap-1.5">
                           <span
-                            className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
-                              inc.severity === "Critica"
-                                ? "bg-red-100 text-red-700 border border-red-200"
-                                : inc.severity === "Alta"
-                                  ? "bg-amber-100 text-amber-700 border border-amber-200"
-                                  : "bg-blue-100 text-blue-700 border border-blue-200"
-                            }`}
+                            className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${sevMeta.badge}`}
                           >
-                            {inc.severity}
+                            {sevMeta.label}
                           </span>
                           <span
                             className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold border ${statusInfo.badge}`}
@@ -825,7 +1118,7 @@ export const EntityDashboardPage = () => {
                       </span>
                       <button
                         type="button"
-                        onClick={() => setSelectedIncident(inc)}
+                        onClick={() => handleOpenIncidentDetail(inc)}
                         className="inline-flex items-center gap-1 rounded-lg bg-[#081D30] px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 transition cursor-pointer shadow-2xs"
                       >
                         <span>Abrir Expediente</span>
@@ -874,7 +1167,11 @@ export const EntityDashboardPage = () => {
       {/* Modal / Panel de Inspección y Trazabilidad de Expediente */}
       {selectedIncident && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="max-w-4xl w-full max-h-[88vh] rounded-xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col bg-white">
+          <div
+            className={`w-full max-h-[90vh] rounded-xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col bg-white transition-all duration-200 ${
+              isNotifyPanelOpen ? "max-w-6xl" : "max-w-4xl"
+            }`}
+          >
             {/* Cabecera del Detalle */}
             <div className="bg-[#081D30] text-white p-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -894,8 +1191,30 @@ export const EntityDashboardPage = () => {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 p-5 overflow-y-auto">
-              {/* Columna Izquierda: Datos del Expediente y Triaje IA */}
+            <div className="flex flex-1 flex-col lg:flex-row overflow-hidden">
+              <div className="flex-1 overflow-y-auto">
+                {notifySuccess && (
+                  <div className="mx-5 mt-4 flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2
+                        size={15}
+                        className="shrink-0 text-emerald-600"
+                      />
+                      <span className="font-semibold">{notifySuccess}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setNotifySuccess(null)}
+                      className="rounded p-0.5 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                      aria-label="Cerrar aviso"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-5 p-5">
+              {/* Columna Izquierda: Datos del Expediente, Triaje IA Real y Bitácora */}
               <div className="md:col-span-7 space-y-4">
                 <section className="bg-white border border-slate-200 rounded-lg p-4 shadow-2xs">
                   <div className="flex items-center justify-between gap-3">
@@ -909,29 +1228,52 @@ export const EntityDashboardPage = () => {
                     </div>
                   </div>
                   <div className="mt-3 bg-slate-50 border border-slate-200 rounded p-3 text-xs space-y-1.5 text-slate-700">
-                    <p>
-                      <span className="font-bold">Avería identificada:</span>{" "}
-                      {selectedIncident.aiTriage?.detectedIssue ||
-                        selectedIncident.categoryName}
-                    </p>
-                    <p>
-                      <span className="font-bold">Severidad computada:</span>{" "}
-                      <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                        {selectedIncident.aiTriage?.computedSeverity || "MEDIA"}
-                      </span>
-                    </p>
-                    <p>
-                      <span className="font-bold">Recomendación técnica:</span>{" "}
-                      {selectedIncident.aiTriage?.recommendation ||
-                        "Pendiente de evaluación técnica."}
-                    </p>
+                    {selectedIncident.ia_diagnostico ||
+                    selectedIncident.ia_recomendacion ? (
+                      <>
+                        <p>
+                          <span className="font-bold">Avería identificada:</span>{" "}
+                          {selectedIncident.ia_diagnostico ||
+                            "Sin evaluación automática registrada"}
+                        </p>
+                        <p>
+                          <span className="font-bold">
+                            Recomendación técnica:
+                          </span>{" "}
+                          {selectedIncident.ia_recomendacion ||
+                            "Sin evaluación automática registrada"}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-slate-500">
+                        Sin evaluación automática registrada
+                      </p>
+                    )}
                   </div>
                 </section>
 
                 <section className="bg-white border border-slate-200 rounded-lg p-4 shadow-2xs space-y-3">
-                  <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    Expediente ciudadano
-                  </h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Expediente ciudadano
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotifySuccess(null);
+                        setNotifyError(null);
+                        setIsNotifyPanelOpen((prev) => !prev);
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                        isNotifyPanelOpen
+                          ? "border-blue-600 bg-blue-50 text-blue-800"
+                          : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <Bell size={12} />
+                      <span>Notificar Ciudadano</span>
+                    </button>
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div>
                       <p className="text-[10px] font-bold uppercase text-slate-400">
@@ -950,16 +1292,16 @@ export const EntityDashboardPage = () => {
                       <p className="text-[10px] font-bold uppercase text-slate-400">
                         Ciudadano reportante
                       </p>
+                      {selectedIncident.citizenName && (
+                        <p className="text-xs font-semibold text-slate-800 truncate">
+                          {selectedIncident.citizenName}
+                        </p>
+                      )}
                       <p className="font-mono text-xs font-bold text-slate-800">
-                        DNI:{" "}
-                        {selectedIncident.citizenDni ||
-                          selectedIncident.dni ||
-                          "No registrado"}
+                        DNI: {selectedIncident.citizenDni || "No registrado"}
                       </p>
                       <p className="text-xs text-slate-600 truncate">
-                        {selectedIncident.usuario_email ||
-                          selectedIncident.email ||
-                          "Correo no registrado"}
+                        {selectedIncident.citizenEmail || "No registrado"}
                       </p>
                     </div>
                   </div>
@@ -974,6 +1316,111 @@ export const EntityDashboardPage = () => {
                     </p>
                   </div>
                 </section>
+
+                {/* Bitácora real de cambios de estado */}
+                <section className="bg-white border border-slate-200 rounded-lg p-4 shadow-2xs space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Historial auditable de estados
+                    </h3>
+                    {isDetailLoading && (
+                      <Loader2
+                        size={13}
+                        className="animate-spin text-slate-400"
+                      />
+                    )}
+                  </div>
+
+                  {detailError && (
+                    <p className="rounded border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800">
+                      {detailError}
+                    </p>
+                  )}
+
+                  {isDetailLoading &&
+                  (!Array.isArray(selectedIncident.historial) ||
+                    selectedIncident.historial.length === 0) ? (
+                    <div className="py-3 text-center text-[11px] text-slate-400">
+                      Consultando bitácora del expediente...
+                    </div>
+                  ) : Array.isArray(selectedIncident.historial) &&
+                    selectedIncident.historial.length > 0 ? (
+                    <ol className="relative ml-2 space-y-2.5 border-l-2 border-slate-200 pl-4 text-xs">
+                      {selectedIncident.historial.map((h, idx) => {
+                        const nextKey = (
+                          h.estado_nuevo ||
+                          h.estado ||
+                          "REGISTRADO"
+                        ).toUpperCase();
+                        const prevKey = h.estado_anterior
+                          ? String(h.estado_anterior).toUpperCase()
+                          : null;
+                        const nextMeta =
+                          INCIDENT_STATUS[nextKey] || INCIDENT_STATUS.REGISTRADO;
+                        const prevMeta = prevKey
+                          ? INCIDENT_STATUS[prevKey] || null
+                          : null;
+                        const operadorNombre =
+                          h.operador_nombre ||
+                          h.usuario_nombre ||
+                          h.cambiado_por_nombre ||
+                          [h.usuario?.nombres, h.usuario?.apellidos]
+                            .filter(Boolean)
+                            .join(" ") ||
+                          null;
+
+                        return (
+                          <li key={h.id || `${nextKey}-${idx}`} className="relative">
+                            <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-[#081D30] ring-4 ring-white" />
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {prevMeta && (
+                                  <>
+                                    <span
+                                      className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${prevMeta.badge}`}
+                                    >
+                                      {prevMeta.label}
+                                    </span>
+                                    <span className="text-[10px] text-slate-400">
+                                      →
+                                    </span>
+                                  </>
+                                )}
+                                <span
+                                  className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${nextMeta.badge}`}
+                                >
+                                  {nextMeta.label}
+                                </span>
+                              </div>
+                              <span className="font-mono text-[10px] text-slate-400">
+                                {formatearFecha(h.creado_en || h.fecha)}
+                              </span>
+                            </div>
+                            {operadorNombre && (
+                              <p className="mt-1 text-[11px] font-semibold text-slate-700">
+                                Responsable: {operadorNombre}
+                              </p>
+                            )}
+                            {h.motivo_desestimacion && (
+                              <p className="mt-0.5 text-[11px] font-medium text-rose-700">
+                                Motivo: {h.motivo_desestimacion}
+                              </p>
+                            )}
+                            {h.nota_observacion && (
+                              <p className="mt-0.5 text-[11px] text-slate-600">
+                                {h.nota_observacion}
+                              </p>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  ) : (
+                    <p className="text-[11px] text-slate-400">
+                      Sin transiciones registradas aún para este expediente.
+                    </p>
+                  )}
+                </section>
               </div>
 
               {/* Columna Derecha: Foto y Mapa Desacoplados */}
@@ -983,7 +1430,7 @@ export const EntityDashboardPage = () => {
                   <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
                     Evidencia Fotográfica
                   </h4>
-                  {photoUrl ? (
+                  {isValidHttpsPhoto ? (
                     <div>
                       <img
                         src={photoUrl}
@@ -1034,10 +1481,171 @@ export const EntityDashboardPage = () => {
                   </div>
                 </section>
               </div>
+                </div>
+              </div>
+
+              {/* Panel Lateral Expandible: Notificar Ciudadano */}
+              {isNotifyPanelOpen && (
+                <aside className="w-full lg:w-[360px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-200 bg-slate-50/90 flex flex-col overflow-y-auto">
+                  <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-lg bg-amber-50 border border-amber-200 p-1.5 text-amber-600">
+                        <Bell size={15} />
+                      </span>
+                      <div>
+                        <h4 className="text-xs font-bold text-slate-900">
+                          Notificar Ciudadano
+                        </h4>
+                        <p className="text-[10px] text-slate-500">
+                          Comunicación directa vinculada al ticket{" "}
+                          {selectedIncident.ticketNumber}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsNotifyPanelOpen(false)}
+                      disabled={isSendingNotify}
+                      className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                      aria-label="Cerrar panel de notificación"
+                    >
+                      <X size={15} />
+                    </button>
+                  </div>
+
+                  <form
+                    onSubmit={handleSendCitizenNotification}
+                    className="p-4 space-y-3.5 text-xs flex-1 flex flex-col"
+                  >
+                    {notifyError && (
+                      <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px] text-red-700">
+                        <AlertTriangle
+                          size={14}
+                          className="mt-0.5 shrink-0 text-red-600"
+                        />
+                        <span>{notifyError}</span>
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Plantilla rápida
+                      </label>
+                      <select
+                        value={notifyTemplateId}
+                        onChange={(e) =>
+                          handleSelectNotifyTemplate(e.target.value)
+                        }
+                        disabled={isSendingNotify}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-slate-800 outline-none focus:border-[#081D30]"
+                      >
+                        {OPERATOR_NOTIFY_TEMPLATES.map((tpl) => (
+                          <option key={tpl.id} value={tpl.id}>
+                            {tpl.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Título
+                        </label>
+                        <span className="text-[10px] text-slate-400">
+                          {MAX_NOTIFY_TITLE_LENGTH - notifyTitle.length}{" "}
+                          restantes
+                        </span>
+                      </div>
+                      <input
+                        type="text"
+                        required
+                        maxLength={MAX_NOTIFY_TITLE_LENGTH}
+                        value={notifyTitle}
+                        disabled={isSendingNotify}
+                        onChange={(e) => {
+                          setNotifyTitle(
+                            e.target.value.slice(0, MAX_NOTIFY_TITLE_LENGTH),
+                          );
+                          if (notifyError) setNotifyError(null);
+                        }}
+                        placeholder="Asunto de la notificación..."
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-800 outline-none focus:border-[#081D30]"
+                      />
+                    </div>
+
+                    <div className="flex-1 flex flex-col">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Mensaje
+                      </label>
+                      <textarea
+                        rows={5}
+                        required
+                        maxLength={MAX_NOTIFY_MESSAGE_LENGTH}
+                        value={notifyMessage}
+                        disabled={isSendingNotify}
+                        onChange={(e) => {
+                          setNotifyMessage(
+                            e.target.value.slice(0, MAX_NOTIFY_MESSAGE_LENGTH),
+                          );
+                          if (notifyError) setNotifyError(null);
+                        }}
+                        placeholder="Redacte las indicaciones para el ciudadano..."
+                        className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs leading-relaxed text-slate-800 outline-none focus:border-[#081D30] resize-none"
+                      />
+                      <p className="mt-1 text-right text-[10px] text-slate-400">
+                        {MAX_NOTIFY_MESSAGE_LENGTH - notifyMessage.length}{" "}
+                        caracteres restantes
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3 mt-auto">
+                      <button
+                        type="button"
+                        onClick={() => setIsNotifyPanelOpen(false)}
+                        disabled={isSendingNotify}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={
+                          isSendingNotify ||
+                          !notifyTitle.trim() ||
+                          !notifyMessage.trim()
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#081D30] px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
+                      >
+                        {isSendingNotify ? (
+                          <>
+                            <Loader2 size={13} className="animate-spin" />
+                            <span>Enviando...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Send size={13} />
+                            <span>Enviar Notificación</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                </aside>
+              )}
             </div>
 
             {/* Pie de Expediente: Pipeline de Trazabilidad */}
             <footer className="border-t border-slate-200 bg-white p-5">
+              {statusUpdateError && (
+                <div className="mb-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+                  <AlertTriangle
+                    size={15}
+                    className="mt-0.5 shrink-0 text-red-600"
+                  />
+                  <span>{statusUpdateError}</span>
+                </div>
+              )}
               {isDismissed && (
                 <div className="mb-3 flex justify-end">
                   <span className="rounded bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">
@@ -1114,6 +1722,20 @@ export const EntityDashboardPage = () => {
               {/* Controles de Acción (Solo si el expediente está en curso) */}
               {!isResolved && !isDismissed && actionState.mode === "IDLE" && (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActionState({
+                        mode: "REJECT",
+                        targetStatus: "DESESTIMADO",
+                        reason: "Reporte duplicado o ya atendido",
+                      })
+                    }
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-300 text-red-600 hover:bg-red-50 px-3.5 py-2 text-xs font-bold transition cursor-pointer"
+                  >
+                    <span>Desestimar / Rechazar</span>
+                  </button>
+
                   {canAdvance && nextStage ? (
                     <button
                       type="button"
@@ -1136,20 +1758,6 @@ export const EntityDashboardPage = () => {
                   ) : (
                     <div />
                   )}
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setActionState({
-                        mode: "REJECT",
-                        targetStatus: "DESESTIMADO",
-                        reason: "Reporte duplicado o ya atendido",
-                      })
-                    }
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-300 text-red-600 hover:bg-red-50 px-3.5 py-2 text-xs font-bold transition cursor-pointer"
-                  >
-                    <span>Desestimar / Rechazar</span>
-                  </button>
                 </div>
               )}
 
@@ -1177,12 +1785,13 @@ export const EntityDashboardPage = () => {
                     </button>
                     <button
                       type="button"
+                      disabled={isUpdatingStatus}
                       onClick={() =>
                         handleStatusChange(actionState.targetStatus)
                       }
-                      className="rounded-lg bg-[#081D30] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-slate-800 transition cursor-pointer shadow-xs"
+                      className="rounded-lg bg-[#081D30] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-slate-800 transition cursor-pointer shadow-xs disabled:opacity-50"
                     >
-                      Confirmar Transición
+                      {isUpdatingStatus ? "Actualizando..." : "Confirmar Transición"}
                     </button>
                   </div>
                 </div>
@@ -1230,10 +1839,11 @@ export const EntityDashboardPage = () => {
                     </button>
                     <button
                       type="button"
+                      disabled={isUpdatingStatus}
                       onClick={() => handleStatusChange("DESESTIMADO")}
-                      className="rounded-lg bg-red-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-red-800 transition cursor-pointer shadow-xs"
+                      className="rounded-lg bg-red-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-red-800 transition cursor-pointer shadow-xs disabled:opacity-50"
                     >
-                      Confirmar Rechazo
+                      {isUpdatingStatus ? "Procesando..." : "Confirmar Rechazo"}
                     </button>
                   </div>
                 </div>

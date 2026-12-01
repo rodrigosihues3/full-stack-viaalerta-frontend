@@ -135,12 +135,7 @@ const Security2FAModalDialog = ({
       ? localStorage.getItem("via_alerta_token") || ""
       : "";
 
-  const secretActivo =
-    qrData?.secreto ||
-    (typeof window !== "undefined"
-      ? localStorage.getItem("via_alerta_2fa_secret")
-      : null) ||
-    "Consolidada en autenticador";
+  const secretActivo = qrData?.secreto || "Consolidada en autenticador";
 
   const handleCopiarToken = async () => {
     if (!tokenActivo) return;
@@ -181,6 +176,7 @@ const Security2FAModalDialog = ({
       setIsDisabling(true);
       setDisableError(null);
       await desactivar2FA(cleanCode);
+      setQrData(null);
       setConfirmDisable(false);
       setDisableCode("");
       setStep("initial");
@@ -643,7 +639,10 @@ const Security2FAModalDialog = ({
                   <div className="flex gap-2 pt-2">
                     <button
                       type="button"
-                      onClick={() => setStep(user?.dos_pasos_activo ? "active" : "initial")}
+                      onClick={() => {
+                        setQrData(null);
+                        setStep(user?.dos_pasos_activo ? "active" : "initial");
+                      }}
                       className="flex-1 rounded-xl border border-slate-300 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
                     >
                       Volver
@@ -738,9 +737,10 @@ const Security2FAModalDialog = ({
                   <div className="flex gap-2.5 pt-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        setStep(user?.dos_pasos_activo ? "active" : "initial")
-                      }
+                      onClick={() => {
+                        setQrData(null);
+                        setStep(user?.dos_pasos_activo ? "active" : "initial");
+                      }}
                       className="rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
                     >
                       Cancelar
