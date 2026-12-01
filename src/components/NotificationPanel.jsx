@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   Bell,
+  Camera,
   Check,
   CheckCheck,
   CheckCircle2,
@@ -17,13 +18,26 @@ import { INCIDENT_STATUS } from "../services/incidentService";
 import { formatNotificationDate } from "../services/notificationService";
 
 const getEventVisuals = (type) => {
-  const normalized = (type || "REGISTRADO").toUpperCase();
+  const normalized = String(type || "REGISTRADO").toUpperCase();
   switch (normalized) {
+    case "RESOLUCION":
     case "RESUELTO":
       return {
         Icon: CheckCircle2,
         iconBg: "bg-emerald-100 text-emerald-700 border-emerald-200",
-        statusInfo: INCIDENT_STATUS.RESUELTO,
+        statusInfo: {
+          label: "Resuelto",
+          badge: "bg-emerald-100 text-emerald-800 border-emerald-300",
+        },
+      };
+    case "ACTUALIZACION_ESTADO":
+      return {
+        Icon: Wrench,
+        iconBg: "bg-blue-100 text-blue-700 border-blue-200",
+        statusInfo: {
+          label: "Seguimiento",
+          badge: "bg-blue-100 text-blue-800 border-blue-300",
+        },
       };
     case "REPARACION":
       return {
@@ -31,21 +45,45 @@ const getEventVisuals = (type) => {
         iconBg: "bg-blue-100 text-blue-700 border-blue-200",
         statusInfo: INCIDENT_STATUS.REPARACION,
       };
+    case "DESESTIMACION":
+    case "DESESTIMADO":
+      return {
+        Icon: XCircle,
+        iconBg: "bg-rose-100 text-rose-700 border-rose-200",
+        statusInfo: {
+          label: "Desestimado",
+          badge: "bg-rose-50 text-rose-700 border-rose-200",
+        },
+      };
+    case "SOLICITUD_EVIDENCIA":
+      return {
+        Icon: Camera,
+        iconBg: "bg-amber-100 text-amber-700 border-amber-200",
+        statusInfo: {
+          label: "Evidencia",
+          badge: "bg-amber-100 text-amber-800 border-amber-300",
+        },
+      };
     case "EVALUACION":
       return {
         Icon: FileSearch,
         iconBg: "bg-amber-100 text-amber-700 border-amber-200",
         statusInfo: INCIDENT_STATUS.EVALUACION,
       };
-    case "DESESTIMADO":
+    case "ADVERTENCIA":
+    case "ALERTA":
+    case "URGENTE":
       return {
-        Icon: XCircle,
-        iconBg: "bg-rose-100 text-rose-700 border-rose-200",
-        statusInfo: INCIDENT_STATUS.DESESTIMADO,
+        Icon: AlertTriangle,
+        iconBg: "bg-amber-100 text-amber-700 border-amber-200",
+        statusInfo: {
+          label: "Advertencia",
+          badge: "bg-amber-100 text-amber-800 border-amber-300",
+        },
       };
     default:
       return {
-        Icon: AlertTriangle,
+        Icon: Bell,
         iconBg: "bg-slate-100 text-slate-700 border-slate-300",
         statusInfo: INCIDENT_STATUS.REGISTRADO,
       };

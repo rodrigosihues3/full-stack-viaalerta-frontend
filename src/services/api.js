@@ -21,7 +21,7 @@ const BASE_URL =
 export const API_URL = BASE_URL;
 
 const DEFAULT_TIMEOUT_MS = 60000;
-const SLOW_REQUEST_THRESHOLD_MS = 6000;
+const SLOW_REQUEST_THRESHOLD_MS = 10000;
 let activeSlowRequestsCount = 0;
 
 const emitSlowRequestState = (active) => {
@@ -76,12 +76,24 @@ export const apiFetch = async (endpoint, options = {}) => {
   const controller = new AbortController();
   const timerId = setTimeout(() => controller.abort(), timeoutMs);
 
+  const method = (options.method || "GET").toUpperCase();
+  const isMultipart = isFormData;
+  const isHeavyIncidentMutation =
+    isMultipart ||
+    (method === "POST" &&
+      endpoint.includes("/api/incidentes") &&
+      !endpoint.includes("/notificar")) ||
+    (method === "PATCH" && endpoint.includes("/evidencia"));
+
   let markedAsSlow = false;
-  const slowTimerId = setTimeout(() => {
-    markedAsSlow = true;
-    activeSlowRequestsCount += 1;
-    emitSlowRequestState(true);
-  }, SLOW_REQUEST_THRESHOLD_MS);
+  let slowTimerId = null;
+  if (!isHeavyIncidentMutation) {
+    slowTimerId = setTimeout(() => {
+      markedAsSlow = true;
+      activeSlowRequestsCount += 1;
+      emitSlowRequestState(true);
+    }, SLOW_REQUEST_THRESHOLD_MS);
+  }
 
   const onExternalAbort = () => controller.abort();
   if (externalSignal) {
@@ -110,7 +122,9 @@ export const apiFetch = async (endpoint, options = {}) => {
     throw networkErr;
   } finally {
     clearTimeout(timerId);
-    clearTimeout(slowTimerId);
+    if (slowTimerId !== null) {
+      clearTimeout(slowTimerId);
+    }
     if (markedAsSlow) {
       activeSlowRequestsCount = Math.max(0, activeSlowRequestsCount - 1);
       if (activeSlowRequestsCount === 0) {

@@ -24,6 +24,7 @@ import {
   ShieldCheck,
   ThumbsUp,
   X,
+  XCircle,
 } from "lucide-react";
 import { Security2FAModal } from "../components/Security2FAModal";
 import { RoadMonitorMap } from "../components/RoadMonitorMap";
@@ -81,6 +82,94 @@ const isValidHttpsUrl = (url) =>
 const canUpdateEvidenceStatus = (status) => {
   const normalized = String(status || "").toUpperCase();
   return normalized === "REGISTRADO" || normalized === "EVALUACION";
+};
+
+const getCitizenNotificationVisuals = (notif) => {
+  const tipo = String(notif?.tipo || notif?.type || "").toUpperCase();
+  const titleUpper = String(notif?.title || notif?.titulo || "").toUpperCase();
+
+  switch (tipo) {
+    case "RESOLUCION":
+    case "RESUELTO":
+    case "SOLUCIONADO":
+      return {
+        Icon: CheckCircle2,
+        label: "Resuelto",
+        badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300",
+        iconBgClass: "bg-emerald-600 text-white",
+        unreadCardClass:
+          "border-emerald-300 bg-emerald-50/70 shadow-2xs hover:bg-emerald-50",
+        dotClass: "bg-emerald-600 ring-emerald-200",
+      };
+    case "ACTUALIZACION_ESTADO":
+      return {
+        Icon: RefreshCw,
+        label: "Seguimiento",
+        badgeClass: "bg-blue-100 text-blue-800 border-blue-300",
+        iconBgClass: "bg-blue-600 text-white",
+        unreadCardClass:
+          "border-blue-200 bg-blue-50/60 shadow-2xs hover:bg-blue-50",
+        dotClass: "bg-blue-600 ring-blue-200",
+      };
+    case "DESESTIMACION":
+    case "DESESTIMADO":
+      return {
+        Icon: XCircle,
+        label: "Desestimado",
+        badgeClass: "bg-rose-100 text-rose-800 border-rose-300",
+        iconBgClass: "bg-rose-600 text-white",
+        unreadCardClass:
+          "border-rose-300 bg-rose-50/70 shadow-2xs hover:bg-rose-50",
+        dotClass: "bg-rose-600 ring-rose-200",
+      };
+    case "SOLICITUD_EVIDENCIA":
+      return {
+        Icon: Camera,
+        label: "Evidencia",
+        badgeClass: "bg-amber-100 text-amber-800 border-amber-300",
+        iconBgClass: "bg-amber-500 text-white",
+        unreadCardClass:
+          "border-amber-300 bg-amber-50/70 shadow-2xs hover:bg-amber-50",
+        dotClass: "bg-amber-600 ring-amber-200",
+      };
+    case "ADVERTENCIA":
+    case "ALERTA":
+    case "CRITICA":
+    case "URGENTE":
+      return {
+        Icon: AlertTriangle,
+        label: "Advertencia",
+        badgeClass: "bg-amber-100 text-amber-800 border-amber-300",
+        iconBgClass: "bg-amber-500 text-white",
+        unreadCardClass:
+          "border-amber-300 bg-amber-50/70 shadow-2xs hover:bg-amber-50",
+        dotClass: "bg-amber-600 ring-amber-200",
+      };
+    default: {
+      const isTitleWarning =
+        titleUpper.includes("ADVERTENCIA") || titleUpper.includes("ALERTA");
+      if (isTitleWarning) {
+        return {
+          Icon: AlertTriangle,
+          label: "Advertencia",
+          badgeClass: "bg-amber-100 text-amber-800 border-amber-300",
+          iconBgClass: "bg-amber-500 text-white",
+          unreadCardClass:
+            "border-amber-300 bg-amber-50/70 shadow-2xs hover:bg-amber-50",
+          dotClass: "bg-amber-600 ring-amber-200",
+        };
+      }
+      return {
+        Icon: Bell,
+        label: "Aviso",
+        badgeClass: "bg-slate-100 text-slate-700 border-slate-300",
+        iconBgClass: "bg-[#081D30] text-white",
+        unreadCardClass:
+          "border-blue-200 bg-blue-50/60 shadow-2xs hover:bg-blue-50",
+        dotClass: "bg-blue-600 ring-blue-200",
+      };
+    }
+  }
 };
 
 const getCategoryIconComponent = (category) => {
@@ -220,6 +309,11 @@ export const CitizenPortalPage = () => {
 
   // Secuenciador para evitar condiciones de carrera al consultar GPS/jurisdicción
   const reportGeoSeqRef = useRef(0);
+  const notificationsRef = useRef([]);
+
+  useEffect(() => {
+    notificationsRef.current = notifications;
+  }, [notifications]);
 
   // Iniciales dinámicas del usuario autenticado (Primera letra del primer nombre + Primera letra del primer apellido)
   const userInitials = useMemo(
@@ -572,7 +666,9 @@ export const CitizenPortalPage = () => {
     const handleNuevaNotificacion = (rawNotif) => {
       const notif = normalizeNotificacion(rawNotif);
       if (!notif) return;
+      if (notificationsRef.current.some((n) => n.id === notif.id)) return;
 
+      notificationsRef.current = [notif, ...notificationsRef.current];
       setNotifications((prev) => {
         if (prev.some((n) => n.id === notif.id)) return prev;
         return [notif, ...prev];
@@ -1498,14 +1594,14 @@ export const CitizenPortalPage = () => {
             ) : (
               <div className="space-y-2.5">
                 {displayedNotifications.map((notif) => {
-                  const isWarning =
-                    notif.tipo === "ADVERTENCIA" ||
-                    notif.tipo === "ALERTA" ||
-                    notif.tipo === "CRITICA" ||
-                    notif.title?.toUpperCase().includes("ADVERTENCIA") ||
-                    notif.title?.toUpperCase().includes("ALERTA");
-                  const isSuccess =
-                    notif.tipo === "RESUELTO" || notif.tipo === "SOLUCIONADO";
+                  const {
+                    Icon: NotifIcon,
+                    label: typeLabel,
+                    badgeClass,
+                    iconBgClass,
+                    unreadCardClass,
+                    dotClass,
+                  } = getCitizenNotificationVisuals(notif);
 
                   return (
                     <article
@@ -1513,28 +1609,14 @@ export const CitizenPortalPage = () => {
                       onClick={() => handleSelectNotification(notif)}
                       className={`relative flex items-start gap-3 rounded-xl border p-3.5 text-left transition cursor-pointer ${
                         !notif.is_read
-                          ? isWarning
-                            ? "border-amber-300 bg-amber-50/70 shadow-2xs hover:bg-amber-50"
-                            : "border-blue-200 bg-blue-50/60 shadow-2xs hover:bg-blue-50"
+                          ? unreadCardClass
                           : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60 shadow-2xs"
                       }`}
                     >
                       <div
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                          isWarning
-                            ? "bg-amber-500 text-white"
-                            : isSuccess
-                            ? "bg-emerald-600 text-white"
-                            : "bg-[#081D30] text-white"
-                        }`}
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${iconBgClass}`}
                       >
-                        {isWarning ? (
-                          <AlertTriangle size={18} />
-                        ) : isSuccess ? (
-                          <CheckCircle2 size={18} />
-                        ) : (
-                          <Bell size={18} />
-                        )}
+                        <NotifIcon size={18} />
                       </div>
 
                       <div className="min-w-0 flex-1">
@@ -1547,11 +1629,26 @@ export const CitizenPortalPage = () => {
                             {notif.title}
                           </span>
                           {!notif.is_read && (
-                            <span className="h-2 w-2 shrink-0 rounded-full bg-blue-600 ring-2 ring-blue-200" />
+                            <span
+                              className={`h-2 w-2 shrink-0 rounded-full ring-2 ${dotClass}`}
+                            />
                           )}
                         </div>
 
-                        <p className="mt-1 text-xs text-slate-600 leading-snug break-words">
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${badgeClass}`}
+                          >
+                            {typeLabel}
+                          </span>
+                          {notif.ticket_folio && (
+                            <span className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600">
+                              {notif.ticket_folio}
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="mt-1.5 text-xs text-slate-600 leading-snug break-words">
                           {notif.message}
                         </p>
 
@@ -2826,7 +2923,8 @@ export const CitizenPortalPage = () => {
                 <button
                   type="button"
                   onClick={() => setShowTransmitConfirm(false)}
-                  className="rounded-lg border border-slate-300 py-2.5 text-xs font-bold text-slate-700 cursor-pointer"
+                  disabled={isSubmitting}
+                  className="rounded-lg border border-slate-300 py-2.5 text-xs font-bold text-slate-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   Revisar
                 </button>
@@ -2834,10 +2932,13 @@ export const CitizenPortalPage = () => {
                   type="button"
                   onClick={submitReport}
                   disabled={isSubmitting}
-                  className="flex items-center justify-center rounded-lg bg-[#081D30] py-2.5 text-xs font-bold text-white disabled:opacity-50 cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 rounded-lg bg-[#081D30] px-2 py-2.5 text-xs font-bold text-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {isSubmitting ? (
-                    <Loader2 size={16} className="animate-spin" />
+                    <>
+                      <Loader2 size={14} className="shrink-0 animate-spin" />
+                      <span>Procesando reporte...</span>
+                    </>
                   ) : (
                     "Confirmar Envío"
                   )}
