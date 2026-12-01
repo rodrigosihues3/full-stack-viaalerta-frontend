@@ -1424,7 +1424,7 @@ export const CitizenPortalPage = () => {
               <button
                 type="button"
                 onClick={() => setCurrentScreen("select_category")}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-[#B91C1C] py-3 text-xs sm:text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#991B1B] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#081D30] cursor-pointer"
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-red-600 py-3 text-xs sm:text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-red-500 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#081D30] cursor-pointer"
               >
                 <AlertTriangle size={17} aria-hidden="true" />
                 <span>Reportar incidente</span>
